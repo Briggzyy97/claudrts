@@ -21,11 +21,14 @@ static func update(world: World) -> void:
 static func _to_resource(world: World, u: Entity) -> void:
 	if not u.path.is_empty():
 		return
-	if _target(world, u) != null:
+	var t := _target(world, u)
+	if t == null:
+		_retarget(world, u)
+	elif _adjacent(u, t):
 		u.gather_state = "harvesting"
 		u.timer = 0
 	else:
-		_retarget(world, u)
+		_retarget(world, u, t.id)  # unreachable (or path cut off)
 
 
 static func _harvesting(world: World, u: Entity) -> void:
@@ -54,15 +57,42 @@ static func _to_dropoff(world: World, u: Entity) -> void:
 	if not u.path.is_empty():
 		return
 	if u.carry > 0:
+		if not _next_to_dropoff(world, u):
+			_go_idle(u)  # unreachable drop-off: keep carry
+			return
 		world.stock[u.owner][u.carry_res] += u.carry
 		u.carry = 0
-	if _target(world, u) != null:
-		u.gather_state = "to_resource"
-		u.timer = 0
-		var t := _target(world, u)
-		Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, t.tile, Fx.to_tile(u.pos)))
+	var t := _target(world, u)
+	if t != null:
+		start_to_resource(world, u, t)
 	else:
 		_retarget(world, u)
+
+
+## Unit tile within the one-tile ring around e's footprint.
+static func _adjacent(u: Entity, e: Entity) -> bool:
+	var ut := Fx.to_tile(u.pos)
+	var f := maxi(e.footprint, 1)
+	return ut.x >= e.tile.x - 1 and ut.x <= e.tile.x + f and ut.y >= e.tile.y - 1 and ut.y <= e.tile.y + f
+
+
+static func _next_to_dropoff(world: World, u: Entity) -> bool:
+	for id in world.sorted_ids():
+		var b: Entity = world.entities[id]
+		if b.kind == "building" and b.owner == u.owner and Defs.BUILDINGS[b.type].get("dropoff", false):
+			if _adjacent(u, b):
+				return true
+	return false
+
+
+## Sends the unit toward resource t; goes idle (keeping carry) if t is unreachable.
+static func start_to_resource(world: World, u: Entity, t: Entity) -> void:
+	u.target_id = t.id
+	u.gather_state = "to_resource"
+	u.timer = 0
+	Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, t.tile, Fx.to_tile(u.pos)))
+	if u.path.is_empty() and not _adjacent(u, t):
+		_go_idle(u)
 
 
 static func _target(world: World, u: Entity) -> Entity:
@@ -91,6 +121,8 @@ static func _go_dropoff(world: World, u: Entity) -> void:
 	u.gather_state = "to_dropoff"
 	u.timer = 0
 	Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, best.tile, Fx.to_tile(u.pos), best.footprint))
+	if u.path.is_empty() and not _adjacent(u, best):
+		_go_idle(u)  # unreachable drop-off: keep carry
 
 
 static func _go_idle(u: Entity) -> void:
@@ -102,12 +134,12 @@ static func _go_idle(u: Entity) -> void:
 	u.timer = 0
 
 
-static func _retarget(world: World, u: Entity) -> void:
+static func _retarget(world: World, u: Entity, exclude: int = -1) -> void:
 	var best: Entity = null
 	var best_d := 0
 	for id in world.sorted_ids():
 		var r: Entity = world.entities[id]
-		if r.kind != "resource" or Defs.RESOURCE_NODES[r.type]["res"] != u.gather_res:
+		if r.id == exclude or r.kind != "resource" or Defs.RESOURCE_NODES[r.type]["res"] != u.gather_res:
 			continue
 		var d := Fx.dist(u.pos, Fx.tile_center(r.tile))
 		if d > RETARGET_RANGE:
@@ -121,13 +153,10 @@ static func _retarget(world: World, u: Entity) -> void:
 		if u.carry >= cap:
 			_go_dropoff(world, u)
 		else:
-			u.gather_state = "to_resource"
-			u.timer = 0
-			Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, best.tile, Fx.to_tile(u.pos)))
-	elif u.carry > 0 and u.gather_state != "to_dropoff":
+			start_to_resource(world, u, best)
+	elif u.carry > 0:
+		# no alternative: deliver once, then idle (carry is 0 on the next retarget)
 		u.target_id = -1
 		_go_dropoff(world, u)
-	elif u.carry > 0:
-		u.target_id = -1
 	else:
 		_go_idle(u)

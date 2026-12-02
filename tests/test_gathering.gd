@@ -92,3 +92,34 @@ func test_no_dropoff_goes_idle_keeping_carry() -> void:
 	assert_eq(u.order, "idle")
 	assert_eq(u.carry, 10)
 	assert_eq(w.stock[0].scrap, 200)
+
+
+func _wall_ring(w: World, top_left: Vector2i, f: int) -> void:
+	for y in range(top_left.y - 1, top_left.y + f + 1):
+		for x in range(top_left.x - 1, top_left.x + f + 1):
+			var inside := x >= top_left.x and x < top_left.x + f and y >= top_left.y and y < top_left.y + f
+			if not inside:
+				w.map.set_blocked(Vector2i(x, y), true)
+
+
+func test_walled_in_resource_stays_idle() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	_wall_ring(w, Vector2i(14, 6), 1)
+	w.step([Commands.gather(0, [a[1].id], a[3].id)])
+	_run(w, 100)
+	assert_eq(a[1].order, "idle")
+	assert_eq(a[3].amount, 300)
+	assert_eq(w.stock[0].scrap, 200)
+	assert_eq(a[1].carry, 0)
+
+
+func test_walled_in_hub_no_deposit() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	_wall_ring(w, Vector2i(5, 5), 3)
+	w.step([Commands.gather(0, [a[1].id], a[3].id)])
+	_run(w, 800)
+	assert_eq(a[1].order, "idle")
+	assert_eq(a[1].carry, 10)
+	assert_eq(w.stock[0].scrap, 200)

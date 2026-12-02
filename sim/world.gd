@@ -164,7 +164,7 @@ func _cmd_gather(cmd: Dictionary, units: Array) -> void:
 		u.timer = 0
 		if u.carry > 0 and u.carry_res != res:
 			u.carry = 0
-		Movement.plan_path(self, u, Pathfinder.approach_tile(map, target.tile, Fx.to_tile(u.pos)))
+		Gathering.start_to_resource(self, u, target)
 
 
 func _cmd_stop(_cmd: Dictionary, units: Array) -> void:
