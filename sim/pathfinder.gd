@@ -25,26 +25,41 @@ static func _octile(dx: int, dy: int) -> int:
 
 
 static func nearest_passable(map: GameMap, t: Vector2i) -> Vector2i:
-	if map.is_passable(t):
+	return _nearest(map, t, -2)
+
+
+## Nearest tile to `t` by squared distance (ties: lower y, then lower x) that is passable
+## and, unless region == -2, in connected region `region`. Returns `t` if none exists.
+static func _nearest(map: GameMap, t: Vector2i, region: int) -> Vector2i:
+	if _accepts(map, t, region):
 		return t
+	var best := Vector2i(-1, -1)
+	var best_d := -1
 	for r in range(1, map.size + 1):
-		var best := Vector2i(-1, -1)
-		var best_d := -1
-		for y in range(t.y - r, t.y + r + 1):
+		# Every tile on Chebyshev ring r is at squared distance >= r*r.
+		if best_d >= 0 and r * r > best_d:
+			break
+		for y in range(maxi(t.y - r, 0), mini(t.y + r, map.size - 1) + 1):
 			var on_edge_row := y == t.y - r or y == t.y + r
 			var step := 1 if on_edge_row else 2 * r
 			var x := t.x - r
 			while x <= t.x + r:
 				var c := Vector2i(x, y)
-				if map.is_passable(c):
+				if _accepts(map, c, region):
 					var d := (x - t.x) * (x - t.x) + (y - t.y) * (y - t.y)
-					if best_d < 0 or d < best_d:
+					if best_d < 0 or d < best_d or (d == best_d and (y < best.y or (y == best.y and x < best.x))):
 						best_d = d
 						best = c
 				x += step
-		if best_d >= 0:
-			return best
+	if best_d >= 0:
+		return best
 	return t
+
+
+static func _accepts(map: GameMap, c: Vector2i, region: int) -> bool:
+	if region == -2:
+		return map.is_passable(c)
+	return map.region_of(c) == region
 
 
 static func approach_tile(map: GameMap, target: Vector2i, from: Vector2i, footprint: int = 1) -> Vector2i:
@@ -52,8 +67,11 @@ static func approach_tile(map: GameMap, target: Vector2i, from: Vector2i, footpr
 	var y0 := target.y - 1
 	var x1 := target.x + footprint
 	var y1 := target.y + footprint
+	# Prefer ring tiles reachable from `from` (its region), when `from` is passable.
+	var region := map.region_of(from)
 	var best := Vector2i(-1, -1)
 	var best_d := -1
+	var best_reach := false
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			if x != x0 and x != x1 and y != y0 and y != y1:
@@ -61,23 +79,45 @@ static func approach_tile(map: GameMap, target: Vector2i, from: Vector2i, footpr
 			var c := Vector2i(x, y)
 			if not map.is_passable(c):
 				continue
+			var reach := region >= 0 and map.region_of(c) == region
 			var d := (x - from.x) * (x - from.x) + (y - from.y) * (y - from.y)
-			if best_d < 0 or d < best_d:
+			if best_d < 0 or (reach and not best_reach) or (reach == best_reach and d < best_d):
 				best_d = d
 				best = c
+				best_reach = reach
 	if best_d >= 0:
 		return best
 	return nearest_passable(map, target)
 
 
 static func find_path(map: GameMap, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var r := search(map, from, to)
+	var path: Array[Vector2i] = r["path"]
+	return path
+
+
+## find_path plus diagnostics: {"path": Array[Vector2i], "expansions": int}.
+## The goal is `to` when it is reachable from `from`; otherwise the nearest tile to `to`
+## (squared distance, ties lower y then x) in `from`'s connected region, so A* always
+## succeeds without flooding. If `from` itself is impassable, the goal is the nearest
+## passable tile and the search stays bounded by MAX_EXPANSIONS.
+static func search(map: GameMap, from: Vector2i, to: Vector2i) -> Dictionary:
 	var empty: Array[Vector2i] = []
 	if not map.in_bounds(from) or not map.in_bounds(to):
-		return empty
-	var goal := nearest_passable(map, to)
+		return {"path": empty, "expansions": 0}
+	var goal: Vector2i
+	var region := map.region_of(from)
+	if region >= 0:
+		goal = _nearest(map, to, region)
+	else:
+		goal = nearest_passable(map, to)
 	if not map.is_passable(goal) or goal == from:
-		return empty
+		return {"path": empty, "expansions": 0}
+	return _astar(map, from, goal)
 
+
+static func _astar(map: GameMap, from: Vector2i, goal: Vector2i) -> Dictionary:
+	var empty: Array[Vector2i] = []
 	var size := map.size
 	var n := size * size
 	var start_i := from.y * size + from.x
@@ -138,10 +178,10 @@ static func find_path(map: GameMap, from: Vector2i, to: Vector2i) -> Array[Vecto
 				path.append(Vector2i(k % size, k / size))
 				k = parent[k]
 			path.reverse()
-			return path
+			return {"path": path, "expansions": expansions}
 		expansions += 1
 		if expansions > MAX_EXPANSIONS:
-			return empty
+			return {"path": empty, "expansions": expansions}
 
 		var cx := cur % size
 		var cy := cur / size
@@ -177,4 +217,4 @@ static func find_path(map: GameMap, from: Vector2i, to: Vector2i) -> Array[Vecto
 				else:
 					break
 			heap[j] = key
-	return empty
+	return {"path": empty, "expansions": expansions}

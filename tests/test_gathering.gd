@@ -123,3 +123,19 @@ func test_walled_in_hub_no_deposit() -> void:
 	assert_eq(a[1].order, "idle")
 	assert_eq(a[1].carry, 10)
 	assert_eq(w.stock[0].scrap, 200)
+
+
+func test_two_walled_in_resources_go_idle_without_wandering() -> void:
+	# Both scrap heaps are sealed off; the unit must not shuttle between them.
+	var a := _setup()
+	var w: World = a[0]
+	var s2 := w.spawn_resource("scrap_heap", Vector2i(14, 12))
+	_wall_ring(w, Vector2i(14, 6), 1)
+	_wall_ring(w, Vector2i(14, 12), 1)
+	w.step([Commands.gather(0, [a[1].id], a[3].id)])
+	assert_eq(a[1].order, "idle")
+	assert_eq(a[1].path.size(), 0)
+	_run(w, 400)
+	assert_eq(a[1].order, "idle")
+	assert_eq(Fx.to_tile(a[1].pos), Vector2i(9, 6))
+	assert_eq(s2.amount, 300)

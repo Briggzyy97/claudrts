@@ -69,3 +69,24 @@ func test_stock_independent_copies() -> void:
 	w.stock[0]["food"] = 5
 	assert_eq(w.stock[1]["food"], 200)
 	assert_eq(Defs.START_STOCK["food"], 200)
+
+
+func test_group_ordered_into_pocket_ends_idle_beside_it() -> void:
+	# 40x40 map; 3x3 pocket centred on (26,26) enclosed by a ring of ruins.
+	var m := GameMap.new(40)
+	for y in range(24, 29):
+		for x in range(24, 29):
+			if x == 24 or x == 28 or y == 24 or y == 28:
+				m.set_terrain(Vector2i(x, y), GameMap.RUIN)
+	var w := World.new(m, 1)
+	var ids: Array = []
+	for i in 12:
+		ids.append(w.spawn_unit(0, "scavenger", Vector2i(2 + i % 4, 2 + i / 4)).id)
+	w.step([Commands.move(0, ids, Vector2i(26, 26))])
+	for i in 800:
+		w.step([])
+	for id in ids:
+		var u: Entity = w.get_entity(id)
+		assert_eq(u.order, "idle")
+		var t := Fx.to_tile(u.pos)
+		assert_true(maxi(absi(t.x - 26), absi(t.y - 26)) <= 3, "unit %d ended at %s" % [id, t])

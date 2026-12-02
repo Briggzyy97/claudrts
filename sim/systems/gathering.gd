@@ -71,7 +71,18 @@ static func _to_dropoff(world: World, u: Entity) -> void:
 
 ## Unit tile within the one-tile ring around e's footprint.
 static func _adjacent(u: Entity, e: Entity) -> bool:
-	var ut := Fx.to_tile(u.pos)
+	return _tile_adjacent(Fx.to_tile(u.pos), e)
+
+
+## True if the unit's planned path (or its current tile when the path is empty) ends next
+## to e. The pathfinder stops at the nearest reachable tile, so a path can be non-empty
+## yet never get there.
+static func _path_reaches(u: Entity, e: Entity) -> bool:
+	var end := u.path[-1] if not u.path.is_empty() else Fx.to_tile(u.pos)
+	return _tile_adjacent(end, e)
+
+
+static func _tile_adjacent(ut: Vector2i, e: Entity) -> bool:
 	var f := maxi(e.footprint, 1)
 	return ut.x >= e.tile.x - 1 and ut.x <= e.tile.x + f and ut.y >= e.tile.y - 1 and ut.y <= e.tile.y + f
 
@@ -91,7 +102,7 @@ static func start_to_resource(world: World, u: Entity, t: Entity) -> void:
 	u.gather_state = "to_resource"
 	u.timer = 0
 	Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, t.tile, Fx.to_tile(u.pos)))
-	if u.path.is_empty() and not _adjacent(u, t):
+	if not _path_reaches(u, t):
 		_go_idle(u)
 
 
@@ -121,7 +132,7 @@ static func _go_dropoff(world: World, u: Entity) -> void:
 	u.gather_state = "to_dropoff"
 	u.timer = 0
 	Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, best.tile, Fx.to_tile(u.pos), best.footprint))
-	if u.path.is_empty() and not _adjacent(u, best):
+	if not _path_reaches(u, best):
 		_go_idle(u)  # unreachable drop-off: keep carry
 
 
