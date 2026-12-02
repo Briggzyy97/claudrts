@@ -1,0 +1,79 @@
+# Reclamation
+
+A Godot 4 RTS whose game logic is a deterministic, test-driven simulation in GDScript.
+
+## Setup: build Godot from source
+
+Target engine: Godot 4.7.2 (tag `4.7.2-stable`).
+
+```bash
+apt-get install -y scons pkg-config libx11-dev libxcursor-dev libxinerama-dev \
+  libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev \
+  libxi-dev libxrandr-dev libwayland-dev xvfb mesa-vulkan-drivers libgl1-mesa-dri
+GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 --branch 4.7.2-stable https://github.com/godotengine/godot godot-src
+cd godot-src
+scons platform=linuxbsd target=editor production=yes debug_symbols=no -j4
+cp bin/godot.linuxbsd.editor.x86_64 /usr/local/bin/godot
+godot --version   # 4.7.2.stable...
+```
+
+The build takes 45-90 minutes on 4 cores. The official
+`Godot_v4.7.2-stable_linux.x86_64.zip` release may be used instead if downloads are available.
+
+## Import
+
+Run once after cloning, and whenever `class_name` scripts are added:
+
+```bash
+godot --headless --path . --import
+```
+
+(Until `scenes/game.tscn` exists, import logs a missing main scene error; it is harmless.)
+
+## Run tests
+
+```bash
+godot --headless --path . -s tests/run_tests.gd
+godot --headless --path . -s tests/run_tests.gd -- --filter=smoke   # substring of file::method
+```
+
+Exit code is 0 when all tests pass, 1 otherwise. Tests live in `tests/test_*.gd`, extend
+`TestCase`, and any method named `test_*` is run on a fresh instance.
+
+## Run the game
+
+```bash
+godot --path .              # map seed 1
+godot --path . -- --seed=7  # any integer seed; same seed = same map
+```
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| Left-click | Select one of your units (replaces the selection) |
+| Left-drag | Box-select your units inside the rectangle |
+| Shift + left-click / drag | Add to the current selection |
+| Right-click ground | Move the selected units there |
+| Right-click a resource node | Gather from it (scavengers carry loads back to the hub) |
+| WASD / arrow keys / mouse at screen edge | Pan the camera |
+| Mouse wheel | Zoom in / out |
+
+## Screenshot tool
+
+`tools/screenshot.gd` renders `scenes/game.tscn` for ~30 frames and saves the viewport as a PNG.
+Headless machines need a virtual X server:
+
+```bash
+xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select]
+```
+
+(If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
+
+| Flag | Effect |
+| --- | --- |
+| `--out=<path.png>` | Output file (default `user://screenshot.png`) |
+| `--seed=N` | Map seed, as for the game |
+| `--demo-gather` | Orders player 0's scavengers to the nearest scrap heap and fast-forwards ~40 s of sim before capture |
+| `--demo-select` | Selects player 0's scavengers so the selection rings show |
