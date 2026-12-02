@@ -25,7 +25,7 @@ func test_economy_progresses_in_replay() -> void:
 ## Golden hash: pins the whole simulation's behaviour for seed 21. Any change to sim
 ## behaviour (rules, pathfinding, map generation, tie-breaks) changes this value; update
 ## it deliberately, and only after confirming the new behaviour is intended.
-const GOLDEN_HASH_SEED21_T2400 := 1989676998
+const GOLDEN_HASH_SEED21_T2400 := 1986011406
 
 
 func test_golden_hash() -> void:

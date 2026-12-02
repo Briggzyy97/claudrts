@@ -8,6 +8,10 @@ var map: GameMap
 var entities: Dictionary = {}  # id -> Entity
 var next_id: int = 1
 var stock: Array = []  # per player: {resource: amount}
+var path_queue: Array = []  # FIFO of unit ids awaiting path computation
+# Ascending entity ids. Replaced (never mutated in place) on add/remove, so a snapshot
+# returned by sorted_ids() stays valid while entities spawn or die during iteration.
+var _ids: Array = []
 
 
 func _init(p_map: GameMap, players: int) -> void:
@@ -21,6 +25,9 @@ func _add(e: Entity) -> Entity:
 	next_id += 1
 	e.prev_pos = e.pos
 	entities[e.id] = e
+	var ids := _ids.duplicate()
+	ids.append(e.id)  # ids only grow, so appending keeps the order
+	_ids = ids
 	return e
 
 
@@ -79,16 +86,18 @@ func remove_entity(id: int) -> void:
 	if e.kind != "unit":
 		_set_footprint_blocked(e, false)
 	entities.erase(id)
+	var ids := _ids.duplicate()
+	ids.erase(id)
+	_ids = ids
 
 
 func get_entity(id: int) -> Entity:
 	return entities.get(id, null)
 
 
+## Entity ids in ascending order. The returned array is shared: do not mutate it.
 func sorted_ids() -> Array:
-	var ids := entities.keys()
-	ids.sort()
-	return ids
+	return _ids
 
 
 func owned_units(player: int, ids: Array) -> Array:
@@ -109,6 +118,7 @@ func step(commands: Array) -> void:
 	for cmd in commands:
 		if typeof(cmd) == TYPE_DICTIONARY:
 			_apply_command(cmd)
+	Movement.service_paths(self)
 	Movement.update(self)
 	Gathering.update(self)
 	tick += 1
@@ -134,11 +144,18 @@ func _cmd_move(cmd: Dictionary, units: Array) -> void:
 	if typeof(raw) != TYPE_VECTOR2I:
 		return
 	var goal := Vector2i(clampi(raw.x, 0, map.size - 1), clampi(raw.y, 0, map.size - 1))
-	for id in units:
-		var u: Entity = entities[id]
+	var goals: Array[Vector2i] = []
+	if units.size() > 1:
+		goals = Formation.spread(map, goal, units.size())
+	units.sort()
+	for i in units.size():
+		var u: Entity = entities[units[i]]
 		_clear_gather(u)
 		u.order = "move"
-		Movement.plan_path(self, u, goal)
+		var g := goal
+		if not goals.is_empty():
+			g = goals[mini(i, goals.size() - 1)]
+		Movement.plan_path(self, u, g)
 
 
 func _clear_gather(u: Entity) -> void:
@@ -173,19 +190,22 @@ func _cmd_stop(_cmd: Dictionary, units: Array) -> void:
 		var u: Entity = entities[id]
 		u.order = "idle"
 		u.path = []
+		u.path_pending = false
 		_clear_gather(u)
 
 
 func state_hash() -> int:
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append(str(tick))
+	parts.append(str(next_id))
+	parts.append(str(hash(map.blocked)))
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
-			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d" % [
+			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d" % [
 				e.id, e.owner, e.kind, e.type, e.pos.x, e.pos.y, e.hp, e.amount,
 				e.order, e.gather_state, e.carry_res, e.carry, e.target_id, e.path.size(),
-				e.timer, e.gather_res, e.tile.x, e.tile.y,
+				e.timer, e.gather_res, e.tile.x, e.tile.y, 1 if e.path_pending else 0,
 			]
 		)
 	for s in stock:

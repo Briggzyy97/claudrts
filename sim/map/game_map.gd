@@ -13,6 +13,9 @@ var blocked: PackedByteArray  # 1 = occupied by building/resource
 # pathfinder's 8-connectivity without corner cutting. Rebuilt lazily after any change.
 var _regions := PackedInt32Array()
 var _regions_dirty := true
+# Pathfinder.Scratch: A* buffers reused across searches on this map (untyped to avoid a
+# class cycle; created lazily by Pathfinder).
+var path_scratch = null
 
 
 func _init(p_size: int) -> void:

@@ -1,6 +1,7 @@
 class_name Defs
 extends RefCounted
 
+const PATH_BUDGET := 16  # path computations per tick
 const RESOURCES := ["food", "scrap", "fuel", "tech"]
 const START_STOCK := {"food": 200, "scrap": 200, "fuel": 100, "tech": 0}
 const RESOURCE_NODES := {
