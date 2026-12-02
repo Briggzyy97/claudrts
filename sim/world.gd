@@ -182,6 +182,7 @@ func step(commands: Array) -> void:
 			_apply_command(cmd)
 	Movement.service_paths(self)
 	Movement.update(self)
+	Construction.update(self)
 	Gathering.update(self)
 	tick += 1
 
@@ -193,10 +194,14 @@ func _apply_command(cmd: Dictionary) -> void:
 		return
 	var units := owned_units(player, raw_units)
 	match cmd.get("type", ""):
+		"build":
+			_cmd_build(player, cmd, _builders(units))
+		"assist":
+			_cmd_assist(player, cmd, _builders(units))
 		"move":
 			_cmd_move(cmd, units)
 		"gather":
-			_cmd_gather(cmd, units)
+			_cmd_gather(cmd, _builders(units))
 		"stop":
 			_cmd_stop(cmd, units)
 
@@ -233,20 +238,44 @@ func _cmd_gather(cmd: Dictionary, units: Array) -> void:
 	var target := get_entity(tid)
 	if target == null or (target.kind != "resource" and target.type != "farm"):
 		return
-	var res := Gathering.res_of(target)
 	for id in units:
 		var u: Entity = entities[id]
-		if not is_gatherable_by(target, u):
-			continue
-		u.order = "gather"
-		u.target_id = target.id
-		u.gather_res = res
-		u.gather_state = "to_resource"
-		u.timer = 0
-		if u.carry > 0 and u.carry_res != res:
-			u.carry = 0
-			u.carry_res = ""
-		Gathering.start_to_resource(self, u, target)
+		if is_gatherable_by(target, u):
+			Gathering.start_gather(self, u, target)
+
+
+## Units whose def has builder: true.
+func _builders(units: Array) -> Array:
+	return units.filter(func(id): return Defs.unit_def(entities[id].type).get("builder", false))
+
+
+func _cmd_build(player: int, cmd: Dictionary, builders: Array) -> void:
+	var type = cmd.get("building", null)
+	var tile = cmd.get("tile", null)
+	if typeof(type) != TYPE_STRING or not Defs.BUILDINGS.has(type) or typeof(tile) != TYPE_VECTOR2I:
+		return
+	if builders.is_empty() or not can_place(player, type, tile):
+		return
+	if not Economy.pay(self, player, Defs.building_def(type)["cost"]):
+		return
+	var f := spawn_building(player, type, tile, false)
+	_assign_builders(builders, f)
+
+
+func _cmd_assist(player: int, cmd: Dictionary, builders: Array) -> void:
+	var f := owned_building(player, cmd.get("target", null))
+	if f == null or f.complete:
+		return
+	_assign_builders(builders, f)
+
+
+func _assign_builders(builders: Array, f: Entity) -> void:
+	for id in builders:
+		var u: Entity = entities[id]
+		_clear_gather(u)
+		u.order = "build"
+		u.target_id = f.id
+		Movement.plan_path(self, u, Pathfinder.approach_tile(map, f.tile, Fx.to_tile(u.pos), f.footprint))
 
 
 func _cmd_stop(_cmd: Dictionary, units: Array) -> void:

@@ -12,3 +12,11 @@ static func gather(player: int, unit_ids: Array, resource_id: int) -> Dictionary
 
 static func stop(player: int, unit_ids: Array) -> Dictionary:
 	return {"type": "stop", "player": player, "units": unit_ids}
+
+
+static func build(player: int, unit_ids: Array, type: String, tile: Vector2i) -> Dictionary:
+	return {"type": "build", "player": player, "units": unit_ids, "building": type, "tile": tile}
+
+
+static func assist(player: int, unit_ids: Array, building_id: int) -> Dictionary:
+	return {"type": "assist", "player": player, "units": unit_ids, "target": building_id}

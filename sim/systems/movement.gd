@@ -55,5 +55,7 @@ static func service_paths(world: World) -> void:
 		done += 1
 		if u.order == "gather":
 			Gathering.path_ready(world, u)
+		elif u.order == "build":
+			Construction.path_ready(world, u)
 	if head > 0:
 		world.path_queue = q.slice(head)
