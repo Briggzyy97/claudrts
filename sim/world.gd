@@ -10,8 +10,11 @@ var next_id: int = 1
 var stock: Array = []  # per player: {resource: amount}
 var grid := SpatialGrid.new()
 var path_queue: Array = []  # FIFO of unit ids awaiting path computation
-# Per player: PackedByteArray(size*size), 1 = explored. Stub until fog (Task 9): all explored.
+# Per player: PackedByteArray(size*size). visible is recomputed by Visibility; explored is sticky.
+var visible: Array = []
 var explored: Array = []
+var vis_version: int = 0
+var _disc_cache: Dictionary = {}  # radius -> Array[Vector2i] offsets
 # Ascending entity ids. Replaced (never mutated in place) on add/remove, so a snapshot
 # returned by sorted_ids() stays valid while entities spawn or die during iteration.
 var _ids: Array = []
@@ -23,14 +26,32 @@ func _init(p_map: GameMap, players: int) -> void:
 		stock.append(Defs.START_STOCK.duplicate())
 		var ex := PackedByteArray()
 		ex.resize(map.size * map.size)
-		ex.fill(1)
 		explored.append(ex)
+		visible.append(ex.duplicate())
 
 
 func is_explored(player: int, t: Vector2i) -> bool:
 	if player < 0 or player >= explored.size() or not map.in_bounds(t):
 		return false
 	return explored[player][t.y * map.size + t.x] == 1
+
+
+func is_visible(player: int, t: Vector2i) -> bool:
+	if player < 0 or player >= visible.size() or not map.in_bounds(t):
+		return false
+	return visible[player][t.y * map.size + t.x] == 1
+
+
+## Offsets (dx, dy) with dx*dx + dy*dy <= r*r, cached per radius.
+func disc_offsets(r: int) -> Array:
+	if not _disc_cache.has(r):
+		var out: Array = []
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if dx * dx + dy * dy <= r * r:
+					out.append(Vector2i(dx, dy))
+		_disc_cache[r] = out
+	return _disc_cache[r]
 
 
 ## Whether player may place a building of type with its footprint at top_left.
@@ -175,6 +196,8 @@ func owned_units(player: int, ids: Array) -> Array:
 
 
 func step(commands: Array) -> void:
+	if tick == 0 and vis_version == 0:
+		Visibility.update(self)
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		e.prev_pos = e.pos
@@ -189,6 +212,8 @@ func step(commands: Array) -> void:
 	Production.update(self)
 	Gathering.update(self)
 	Combat.update(self)
+	if tick % Defs.VIS_INTERVAL == 0:
+		Visibility.update(self)
 	tick += 1
 
 

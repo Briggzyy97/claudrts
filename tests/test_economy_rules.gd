@@ -49,6 +49,7 @@ func test_pop_used_counts_units_not_queued() -> void:
 func test_can_place_rules() -> void:
 	var w := World.new(GameMap.new(20), 2)
 	w.map.set_terrain(Vector2i(5, 5), GameMap.WATER)
+	w.explored[0].fill(1)  # setup: fog starts unexplored
 	w.spawn_unit(1, "militia", Vector2i(10, 10))
 	assert_true(w.can_place(0, "shelter", Vector2i(1, 1)))
 	assert_false(w.can_place(0, "shelter", Vector2i(4, 4)))
@@ -60,6 +61,8 @@ func test_can_place_rules() -> void:
 
 func test_can_place_unknown_type_and_unexplored() -> void:
 	var w := World.new(GameMap.new(20), 2)
+	w.explored[0].fill(1)  # setup: fog starts unexplored
+	w.explored[1].fill(1)
 	assert_false(w.can_place(0, "nonsense", Vector2i(1, 1)))
 	assert_true(w.is_explored(0, Vector2i(3, 3)))
 	w.explored[0][3 * 20 + 3] = 0
