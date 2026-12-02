@@ -1,0 +1,87 @@
+extends TestCase
+
+
+func _setup() -> Array:
+	var w := World.new(GameMap.new(40), 2)
+	var hub := w.spawn_building(0, "hub", Vector2i(5, 5))
+	return [w, hub]
+
+
+func _run(w: World, n: int) -> void:
+	for i in n:
+		w.step([])
+
+
+func _units(w: World, type: String) -> Array:
+	return w.entities.values().filter(func(e): return e.type == type)
+
+
+func test_train_scavenger_takes_300_ticks() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.step([Commands.train(0, a[1].id, "scavenger")])
+	assert_eq(w.stock[0].food, 150)
+	_run(w, 298)
+	assert_eq(_units(w, "scavenger").size(), 0)
+	_run(w, 2)
+	assert_eq(_units(w, "scavenger").size(), 1)
+
+
+func test_queue_max_and_cancel_refunds() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.stock[0].food = 1000
+	for i in 7:
+		w.step([Commands.train(0, a[1].id, "scavenger")])
+	assert_eq(a[1].queue.size(), 5)
+	assert_eq(w.stock[0].food, 750)
+	w.step([Commands.cancel(0, a[1].id)])
+	assert_eq(a[1].queue.size(), 4)
+	assert_eq(w.stock[0].food, 800)
+
+
+func test_wrong_building_or_owner_rejected() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	var enemy := w.spawn_building(1, "hub", Vector2i(30, 30))
+	w.step([Commands.train(0, a[1].id, "militia"), Commands.train(0, enemy.id, "scavenger")])
+	assert_eq(a[1].queue.size(), 0)
+	assert_eq(enemy.queue.size(), 0)
+	assert_eq(w.stock[0].food, 200)
+
+
+func test_pop_cap_pauses_then_resumes() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.stock[0].food = 1000
+	for i in 5:
+		w.spawn_unit(0, "scavenger", Vector2i(1, i))
+	w.step([Commands.train(0, a[1].id, "scavenger")])
+	_run(w, 400)
+	assert_eq(_units(w, "scavenger").size(), 5)
+	assert_eq(a[1].train_timer, 0)
+	var s := w.spawn_building(0, "shelter", Vector2i(20, 20), false)
+	s.progress = 299
+	var b := w.spawn_unit(0, "scavenger", Vector2i(19, 20))
+	w.step([Commands.assist(0, [b.id], s.id)])
+	_run(w, 330)
+	assert_eq(_units(w, "scavenger").size(), 7)
+
+
+func test_rally_moves_new_unit() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.step([Commands.rally(0, a[1].id, Vector2i(20, 6)), Commands.train(0, a[1].id, "scavenger")])
+	_run(w, 600)
+	assert_eq(_units(w, "scavenger")[0].tile, Vector2i(20, 6))
+
+
+func test_cancel_head_resets_timer() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.step([Commands.train(0, a[1].id, "scavenger")])
+	_run(w, 50)
+	assert_true(a[1].train_timer > 0)
+	w.step([Commands.cancel(0, a[1].id)])
+	assert_eq(a[1].train_timer, 0)
+	assert_eq(w.stock[0].food, 200)

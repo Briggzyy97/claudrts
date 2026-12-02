@@ -183,14 +183,27 @@ func step(commands: Array) -> void:
 	Movement.service_paths(self)
 	Movement.update(self)
 	Construction.update(self)
+	Production.update(self)
 	Gathering.update(self)
 	tick += 1
 
 
 func _apply_command(cmd: Dictionary) -> void:
 	var player = cmd.get("player", -1)
+	if typeof(player) != TYPE_INT:
+		return
+	match cmd.get("type", ""):
+		"train":
+			_cmd_train(player, cmd)
+			return
+		"cancel":
+			_cmd_cancel(player, cmd)
+			return
+		"rally":
+			_cmd_rally(player, cmd)
+			return
 	var raw_units = cmd.get("units", [])
-	if typeof(player) != TYPE_INT or typeof(raw_units) != TYPE_ARRAY:
+	if typeof(raw_units) != TYPE_ARRAY:
 		return
 	var units := owned_units(player, raw_units)
 	match cmd.get("type", ""):
@@ -204,6 +217,37 @@ func _apply_command(cmd: Dictionary) -> void:
 			_cmd_gather(cmd, _builders(units))
 		"stop":
 			_cmd_stop(cmd, units)
+
+
+func _cmd_train(player: int, cmd: Dictionary) -> void:
+	var b := owned_building(player, cmd.get("building", null))
+	var type = cmd.get("unit", null)
+	if b == null or not b.complete or typeof(type) != TYPE_STRING:
+		return
+	if not Defs.building_def(b.type).get("trains", []).has(type) or b.queue.size() >= Defs.QUEUE_MAX:
+		return
+	if Economy.pay(self, player, Defs.unit_def(type)["cost"]):
+		b.queue.append(type)
+
+
+func _cmd_cancel(player: int, cmd: Dictionary) -> void:
+	var b := owned_building(player, cmd.get("building", null))
+	if b == null or b.queue.is_empty():
+		return
+	var type: String = b.queue.pop_back()
+	Economy.refund(self, player, Defs.unit_def(type).get("cost", {}))
+	if b.queue.is_empty():
+		b.train_timer = 0
+
+
+func _cmd_rally(player: int, cmd: Dictionary) -> void:
+	var b := owned_building(player, cmd.get("building", null))
+	var raw = cmd.get("tile", null)
+	if b == null or typeof(raw) != TYPE_VECTOR2I:
+		return
+	if Defs.building_def(b.type).get("trains", []).is_empty():
+		return
+	b.rally = Vector2i(clampi(raw.x, 0, map.size - 1), clampi(raw.y, 0, map.size - 1))
 
 
 func _cmd_move(cmd: Dictionary, units: Array) -> void:

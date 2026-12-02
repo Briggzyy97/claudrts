@@ -20,3 +20,15 @@ static func build(player: int, unit_ids: Array, type: String, tile: Vector2i) ->
 
 static func assist(player: int, unit_ids: Array, building_id: int) -> Dictionary:
 	return {"type": "assist", "player": player, "units": unit_ids, "target": building_id}
+
+
+static func train(player: int, building_id: int, unit_type: String) -> Dictionary:
+	return {"type": "train", "player": player, "building": building_id, "unit": unit_type}
+
+
+static func cancel(player: int, building_id: int) -> Dictionary:
+	return {"type": "cancel", "player": player, "building": building_id}
+
+
+static func rally(player: int, building_id: int, tile: Vector2i) -> Dictionary:
+	return {"type": "rally", "player": player, "building": building_id, "tile": tile}

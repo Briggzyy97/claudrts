@@ -1,0 +1,38 @@
+class_name Production
+extends RefCounted
+## Unit training: queue heads tick up while population allows, then spawn at the building.
+
+
+static func update(world: World) -> void:
+	for id in world.sorted_ids():
+		var b: Entity = world.get_entity(id)
+		if b == null or b.kind != "building" or not b.complete or b.queue.is_empty():
+			continue
+		var udef: Dictionary = Defs.unit_def(b.queue[0])
+		if udef.is_empty():
+			b.queue.remove_at(0)
+			b.train_timer = 0
+			continue
+		var total: int = udef["train_ticks"]
+		if b.train_timer < total:
+			if Economy.pop_used(world, b.owner) >= Economy.pop_cap(world, b.owner):
+				continue
+			b.train_timer += 1
+		if b.train_timer >= total:
+			_spawn(world, b)
+
+
+static func _spawn(world: World, b: Entity) -> void:
+	var map := world.map
+	var target := b.rally
+	if target.x < 0:
+		target = b.tile + Vector2i(b.footprint / 2, b.footprint)
+	var tile := Pathfinder.approach_tile(map, b.tile, target, b.footprint)
+	if not map.is_passable(tile):
+		return  # no free ring tile: hold at train_ticks and retry
+	var u := world.spawn_unit(b.owner, b.queue[0], tile)
+	b.queue.remove_at(0)
+	b.train_timer = 0
+	if b.rally.x >= 0 and b.rally != tile:
+		u.order = "move"
+		Movement.plan_path(world, u, b.rally)
