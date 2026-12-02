@@ -14,6 +14,8 @@ var path_queue: Array = []  # FIFO of unit ids awaiting path computation
 var visible: Array = []
 var explored: Array = []
 var vis_version: int = 0
+var winner: int = -1  # -1 = none yet (or a draw)
+var defeated: Array[bool] = []
 var _disc_cache: Dictionary = {}  # radius -> Array[Vector2i] offsets
 # Ascending entity ids. Replaced (never mutated in place) on add/remove, so a snapshot
 # returned by sorted_ids() stays valid while entities spawn or die during iteration.
@@ -24,6 +26,7 @@ func _init(p_map: GameMap, players: int) -> void:
 	map = p_map
 	for i in players:
 		stock.append(Defs.START_STOCK.duplicate())
+		defeated.append(false)
 		var ex := PackedByteArray()
 		ex.resize(map.size * map.size)
 		explored.append(ex)
@@ -196,7 +199,7 @@ func owned_units(player: int, ids: Array) -> Array:
 
 
 func step(commands: Array) -> void:
-	if tick == 0 and vis_version == 0:
+	if tick == 0:
 		Visibility.update(self)
 	for id in sorted_ids():
 		var e: Entity = entities[id]
@@ -214,7 +217,28 @@ func step(commands: Array) -> void:
 	Combat.update(self)
 	if tick % Defs.VIS_INTERVAL == 0:
 		Visibility.update(self)
+	_check_victory()
 	tick += 1
+
+
+## A player with no buildings (foundations count) is defeated for good. Exactly one
+## survivor wins; if everyone falls in the same tick it is a draw (winner stays -1).
+func _check_victory() -> void:
+	var has_building: Array[bool] = []
+	has_building.resize(stock.size())
+	for id in _ids:
+		var e: Entity = entities[id]
+		if e.kind == "building" and e.owner >= 0 and e.owner < has_building.size():
+			has_building[e.owner] = true
+	var alive := 0
+	var last := -1
+	for p in stock.size():
+		if not has_building[p]:
+			defeated[p] = true
+		if not defeated[p]:
+			alive += 1
+			last = p
+	winner = last if alive == 1 else -1
 
 
 func _apply_command(cmd: Dictionary) -> void:
@@ -400,6 +424,7 @@ func state_hash() -> int:
 	parts.append(str(tick))
 	parts.append(str(next_id))
 	parts.append(str(hash(map.blocked)))
+	parts.append("%d:%s" % [winner, ",".join(defeated.map(func(d): return "1" if d else "0"))])
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
