@@ -147,8 +147,24 @@ func _clear_gather(u: Entity) -> void:
 	u.target_id = -1
 
 
-func _cmd_gather(_cmd: Dictionary, _units: Array) -> void:
-	pass
+func _cmd_gather(cmd: Dictionary, units: Array) -> void:
+	var tid = cmd.get("target", null)
+	if typeof(tid) != TYPE_INT:
+		return
+	var target := get_entity(tid)
+	if target == null or target.kind != "resource":
+		return
+	var res: String = Defs.RESOURCE_NODES[target.type]["res"]
+	for id in units:
+		var u: Entity = entities[id]
+		u.order = "gather"
+		u.target_id = target.id
+		u.gather_res = res
+		u.gather_state = "to_resource"
+		u.timer = 0
+		if u.carry > 0 and u.carry_res != res:
+			u.carry = 0
+		Movement.plan_path(self, u, Pathfinder.approach_tile(map, target.tile, Fx.to_tile(u.pos)))
 
 
 func _cmd_stop(_cmd: Dictionary, units: Array) -> void:
@@ -165,9 +181,10 @@ func state_hash() -> int:
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
-			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d" % [
+			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d" % [
 				e.id, e.owner, e.kind, e.type, e.pos.x, e.pos.y, e.hp, e.amount,
 				e.order, e.gather_state, e.carry_res, e.carry, e.target_id, e.path.size(),
+				e.timer, e.gather_res, e.tile.x, e.tile.y,
 			]
 		)
 	for s in stock:
