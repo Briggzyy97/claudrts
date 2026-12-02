@@ -25,7 +25,7 @@ func test_economy_progresses_in_replay() -> void:
 ## Golden hash: pins the whole simulation's behaviour for seed 21. Any change to sim
 ## behaviour (rules, pathfinding, map generation, tie-breaks) changes this value; update
 ## it deliberately, and only after confirming the new behaviour is intended.
-const GOLDEN_HASH_SEED21_T2400 := 2991063864
+const GOLDEN_HASH_SEED21_T2400 := 1910723823
 
 
 func test_golden_hash() -> void:
@@ -34,9 +34,23 @@ func test_golden_hash() -> void:
 
 
 ## Same idea for the extended schedule (shelter, train, attack) over 3000 ticks.
-const GOLDEN_HASH_SEED21_T3000 := 2707642671
+const GOLDEN_HASH_SEED21_T3000 := 1731688951
 
 
 func test_golden_hash_3000() -> void:
 	var h := Replay.run(21, Replay.sample_schedule(MatchSetup.create(21)), 3000)
 	assert_eq(h, GOLDEN_HASH_SEED21_T3000)
+
+
+func test_replay_completes_shelter_and_raises_pop_cap() -> void:
+	var w := MatchSetup.create(21)
+	var sched := Replay.sample_schedule(w)
+	for t in 3000:
+		w.step(sched.get(t, []))
+	var done := 0
+	for id in w.sorted_ids():
+		var e: Entity = w.get_entity(id)
+		if e.kind == "building" and e.type == "shelter" and e.owner == 0 and e.complete:
+			done += 1
+	assert_eq(done, 1)
+	assert_eq(Economy.pop_cap(w, 0), 10)

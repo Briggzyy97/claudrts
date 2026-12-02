@@ -27,9 +27,10 @@ static func sample_schedule(world: World) -> Dictionary:
 	var centre := Vector2i(world.map.size / 2, world.map.size / 2)
 	sched[300] = [Commands.move(0, [scavs[0][0]], centre)]
 	sched[600] = [_gather_nearest(world, 1, hubs[1], scavs[1], "fuel_well")]
+	# The builder is the second scavenger: the tick-300 move reassigns the first one.
 	var spot := _shelter_spot(world, hubs[0])
 	if spot.x >= 0:
-		sched[100] = [Commands.build(0, [scavs[0][0]], "shelter", spot)]
+		sched[100] = [Commands.build(0, [scavs[0][1]], "shelter", spot)]
 	sched[900] = [Commands.train(0, hubs[0].id, "scavenger")]
 	sched[1500] = [Commands.attack(1, [scavs[1][0]], hubs[0].id)]
 	return sched

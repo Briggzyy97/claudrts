@@ -222,7 +222,7 @@ func step(commands: Array) -> void:
 
 
 ## A player with no buildings (foundations count) is defeated for good. Exactly one
-## survivor wins; if everyone falls in the same tick it is a draw (winner stays -1).
+## survivor wins; if everyone falls in the same tick it is a draw (winner stays -1); once set, winner never changes.
 func _check_victory() -> void:
 	var has_building: Array[bool] = []
 	has_building.resize(stock.size())
@@ -238,7 +238,8 @@ func _check_victory() -> void:
 		if not defeated[p]:
 			alive += 1
 			last = p
-	winner = last if alive == 1 else -1
+	if winner == -1 and alive == 1:
+		winner = last
 
 
 func _apply_command(cmd: Dictionary) -> void:

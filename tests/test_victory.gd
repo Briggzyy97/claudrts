@@ -89,3 +89,14 @@ func test_first_step_reveal_precedes_commands() -> void:
 		if e.kind == "building" and e.type == "shelter":
 			found = true
 	assert_true(found)
+
+
+func test_winner_is_sticky() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	var h0 := w.spawn_building(0, "hub", Vector2i(1, 1))
+	var h1 := w.spawn_building(1, "hub", Vector2i(30, 30))
+	w.damage(h1, 5000, -1)
+	w.step([])
+	w.damage(h0, 5000, -1)
+	w.step([])
+	assert_eq(w.winner, 0)
