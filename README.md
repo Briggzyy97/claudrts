@@ -47,6 +47,20 @@ godot --path .              # map seed 1
 godot --path . -- --seed=7  # any integer seed; same seed = same map
 ```
 
+### Fight something now: `--raid=SECONDS`
+
+There is no AI opponent yet, so to get something to fight use the raid option:
+
+```bash
+godot --path . -- --raid=90          # at 90 s of sim time, six enemy militia attack your hub
+godot --path . -- --seed=7 --raid=60
+```
+
+When sim time first reaches `SECONDS`, player 1 spawns 6 militia beside its hub and sends them
+at your hub, once. Build a barracks, train militia / crossbows, and defend. The value must be a
+positive integer; anything else is ignored. Unlike the `--demo-*` flags this works in a normal
+game window.
+
 ### Controls
 
 | Input | Action |
@@ -57,13 +71,27 @@ godot --path . -- --seed=7  # any integer seed; same seed = same map
 | Right-click ground | Move the selected units there (building selected: set its rally point) |
 | Right-click a resource node / own farm | Gather from it (scavengers carry loads back to a drop-off) |
 | Right-click an enemy unit or building | Attack it |
-| Right-click own unfinished building | Help build it (scavengers) |
-| Command card buttons / Q W E R, A S D F | Scavengers: build (shelter, farm, scrapyard, fuel depot / barracks, watchtower, wall, hub). Building: train (Q, W…); X cancels the last queued unit |
-| Placing a building | Left-click places, Shift + left-click keeps placing, right-click / Esc cancels |
-| Ctrl + 1..9 / 1..9 | Assign / recall a control group |
+| Right-click own unfinished building | Help build it (scavengers assist) |
+| Command card buttons | Click, or use the hotkey printed on the button |
+| Q W E R / A S D F (scavengers selected) | Build: Q shelter, W farm, E scrapyard, R fuel depot, A barracks, S watchtower, D wall, F hub |
+| Q / W (production building selected) | Train the first / second unit the building offers (barracks: Q militia, W crossbow; hub: Q scavenger) |
+| X | Cancel the last queued unit |
+| Placing a building | Placement ghost follows the cursor (red = can't build). Left-click places, Shift + left-click keeps placing, right-click / Esc cancels |
+| Ctrl + 1..9 | Assign the current selection to a control group |
+| 1..9 | Recall that control group |
 | Esc | Cancel placement, else clear the selection |
 | Arrow keys / mouse at screen edge | Pan the camera |
 | Mouse wheel | Zoom in / out |
+
+WASD panning was removed on purpose: W, A, S and D are command-card hotkeys (W farm / train, A barracks,
+S watchtower, D wall), so they would pan and order at once. Use the arrow keys or the screen edge.
+
+### Winning
+
+A player is defeated when they have no buildings left (units alone do not keep you alive;
+unfinished foundations count as buildings). The last player standing wins and the Victory (or
+Defeat) overlay appears. Destroy every enemy building: with `--raid` you can defend against the
+attack, then counter-attack the enemy hub and everything around it.
 
 ## Screenshot tool
 
@@ -72,7 +100,7 @@ Headless machines need a virtual X server:
 
 ```bash
 xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
-  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--cam-height=H]
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--cam-height=H]
 ```
 
 (If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
@@ -87,4 +115,6 @@ xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
 | `--demo-ui` | Selects player 0's scavengers and shows the barracks placement ghost on a valid spot (screenshot tool only) |
 | `--demo-ui-hub` | Queues three scavengers at player 0's hub, runs ~5 s, selects the hub (screenshot tool only) |
 | `--demo-end` | Removes player 1's buildings so the Victory overlay shows (screenshot tool only) |
+| `--demo-build` | Player 0's scavengers build a barracks near the hub, which then trains 2 militia (fast-forwarded, up to 6000 ticks; tops up scrap so both are affordable). Screenshot tool only |
+| `--demo-battle` | 8 militia + 4 crossbows per side meet at the map centre, fast-forwarded 15 s so health bars show mid-fight (screenshot tool only) |
 | `--cam-height=H` | Camera height in metres (12–60) for the capture |

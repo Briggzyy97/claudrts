@@ -19,6 +19,7 @@ var world: World
 
 var command_card: CommandCard.View
 var _place_hint: Label
+var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
 
 
 func _ready() -> void:
@@ -27,6 +28,8 @@ func _ready() -> void:
 	var demo_select := false
 	var demo_fog := false
 	var demo_ui := ""
+	var demo_build := false
+	var demo_battle := false
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -39,6 +42,14 @@ func _ready() -> void:
 			demo_fog = true
 		elif arg == "--demo-ui" or arg == "--demo-ui-hub" or arg == "--demo-end":
 			demo_ui = arg
+		elif arg == "--demo-build":
+			demo_build = true
+		elif arg == "--demo-battle":
+			demo_battle = true
+		elif arg.begins_with("--raid="):
+			var secs := arg.substr("--raid=".length())
+			if secs.is_valid_int() and int(secs) > 0:
+				_raid_tick = int(secs) * World.TICK_RATE
 		elif arg.begins_with("--out="):
 			screenshot_mode = true
 	world = MatchSetup.create(seed)
@@ -63,8 +74,12 @@ func _ready() -> void:
 		_demo_fog()
 	if demo_ui != "" and screenshot_mode:
 		_demo_ui(demo_ui)
+	if demo_build and screenshot_mode:
+		_demo_build()
+	if demo_battle and screenshot_mode:
+		_demo_battle()
 	_sync_view()
-	if demo_select or demo_fog or demo_ui != "":
+	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode):
 		entity_view.set_selected(selection.selected)
 
 
@@ -101,8 +116,19 @@ func _own_scavengers() -> Array:
 
 
 func _process(delta: float) -> void:
+	_apply_raid()
 	driver.advance(delta)
 	_sync_view()
+
+
+## --raid=SECONDS: once sim time first reaches SECONDS, player 1 sends six militia
+## at player 0's hub (something to fight before the AI exists). Applied once.
+func _apply_raid() -> void:
+	if _raid_tick < 0 or world.tick < _raid_tick:
+		return
+	_raid_tick = -1
+	for cmd in DemoSetup.raid_commands(world, 1):
+		driver.queue(cmd)
 
 
 func _sync_view() -> void:
@@ -176,6 +202,59 @@ func _demo_ui(which: String) -> void:
 				if e.kind == "building" and e.owner != local_player:
 					world.remove_entity(id)
 			driver.advance(driver.tick_length())
+
+
+## Screenshot-only: player 0's scavengers build a barracks near the hub, which then
+## trains two militia. Fast-forwards the driver until both exist (capped).
+func _demo_build() -> void:
+	driver.advance(driver.tick_length())  # first step reveals the start area
+	var hub := _find_hub(local_player)
+	if hub == null:
+		return
+	var c := hub.tile + Vector2i(1, 1)
+	var spot := Vector2i(-1, -1)
+	for r in 12:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t := c + Vector2i(5 + dx, 4 + dy)
+				if maxi(absi(dx), absi(dy)) == r and spot.x < 0 and world.can_place(local_player, "barracks", t):
+					spot = t
+	var scavs := _own_scavengers()
+	if spot.x < 0 or scavs.is_empty():
+		return
+	world.stock[local_player]["scrap"] += 100  # demo top-up so two militia are affordable
+	driver.queue(Commands.build(local_player, scavs, "barracks", spot))
+	camera.look_at_ground(Vector3(spot.x + 1.5, 0.0, spot.y + 1.5))
+	var trained := false
+	for i in 6000:
+		driver.advance(driver.tick_length())
+		var barracks: Entity = null
+		var militia := 0
+		for id in world.sorted_ids():
+			var e: Entity = world.entities[id]
+			if e.owner != local_player:
+				continue
+			if e.kind == "building" and e.type == "barracks" and e.complete:
+				barracks = e
+			elif e.kind == "unit" and e.type == "militia":
+				militia += 1
+		if barracks != null and not trained:
+			trained = true
+			for k in 2:
+				driver.queue(Commands.train(local_player, barracks.id, "militia"))
+		if militia >= 2:
+			break
+	selection._set_selection(_own_scavengers())
+
+
+## Screenshot-only: both armies at the map centre, fast-forwarded 15 s so the
+## fight (and health bars) are mid-flight.
+func _demo_battle() -> void:
+	for cmd in DemoSetup.battle(world):
+		driver.queue(cmd)
+	camera.look_at_ground(Vector3(world.map.size * 0.5, 0.0, world.map.size * 0.5))
+	for i in 15 * World.TICK_RATE:
+		driver.advance(driver.tick_length())
 
 
 func _find_hub(player: int) -> Entity:
