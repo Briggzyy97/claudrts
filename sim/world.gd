@@ -94,7 +94,7 @@ func sorted_ids() -> Array:
 func owned_units(player: int, ids: Array) -> Array:
 	var out: Array = []
 	for id in ids:
-		if typeof(id) != TYPE_INT:
+		if typeof(id) != TYPE_INT or out.has(id):
 			continue
 		var e := get_entity(id)
 		if e != null and e.kind == "unit" and e.owner == player:
@@ -129,16 +129,34 @@ func _apply_command(cmd: Dictionary) -> void:
 			_cmd_stop(cmd, units)
 
 
-func _cmd_move(_cmd: Dictionary, _units: Array) -> void:
-	pass
+func _cmd_move(cmd: Dictionary, units: Array) -> void:
+	var raw = cmd.get("tile", null)
+	if typeof(raw) != TYPE_VECTOR2I:
+		return
+	var goal := Vector2i(clampi(raw.x, 0, map.size - 1), clampi(raw.y, 0, map.size - 1))
+	for id in units:
+		var u: Entity = entities[id]
+		_clear_gather(u)
+		u.order = "move"
+		Movement.plan_path(self, u, goal)
+
+
+func _clear_gather(u: Entity) -> void:
+	u.gather_res = ""
+	u.gather_state = ""
+	u.target_id = -1
 
 
 func _cmd_gather(_cmd: Dictionary, _units: Array) -> void:
 	pass
 
 
-func _cmd_stop(_cmd: Dictionary, _units: Array) -> void:
-	pass
+func _cmd_stop(_cmd: Dictionary, units: Array) -> void:
+	for id in units:
+		var u: Entity = entities[id]
+		u.order = "idle"
+		u.path = []
+		_clear_gather(u)
 
 
 func state_hash() -> int:
