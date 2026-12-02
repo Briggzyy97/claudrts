@@ -91,6 +91,8 @@ static func _place_resources(map: GameMap, rng: SimRng, starts: Array[Vector2i],
 				anchor = t
 				break
 		if anchor.x < 0:
+			anchor = _scan(map, used, starts, half, s0, 12, 36, 144)
+		if anchor.x < 0:
 			continue
 		used[anchor] = true
 		nodes.append({"type": c[0], "tile": anchor})
@@ -103,15 +105,40 @@ static func _place_resources(map: GameMap, rng: SimRng, starts: Array[Vector2i],
 				used[t] = true
 				nodes.append({"type": c[0], "tile": t})
 				placed += 1
+		while placed < c[1]:
+			var t := _scan(map, used, starts, half, anchor, 2, 0, 8)
+			if t.x < 0:
+				break
+			used[t] = true
+			nodes.append({"type": c[0], "tile": t})
+			placed += 1
 	for e in EXTRA_NODES:
 		var type: String = NODE_TYPES[rng.range_int(0, NODE_TYPES.size() - 1)]
+		var found := Vector2i(-1, -1)
 		for i in 200:
 			var t := Vector2i(rng.range_int(0, map.size - 1), rng.range_int(0, half - 1))
 			if _free(map, used, starts, half, t):
-				used[t] = true
-				nodes.append({"type": type, "tile": t})
+				found = t
 				break
+		if found.x < 0:
+			found = _scan(map, used, starts, half, Vector2i(map.size / 2, half / 2), map.size, 0, 1 << 30)
+		if found.x >= 0:
+			used[found] = true
+			nodes.append({"type": type, "tile": found})
 	return nodes
+
+
+# Deterministic row-major fallback search around `center` (Chebyshev radius r, squared distance in [lo, hi]).
+static func _scan(map: GameMap, used: Dictionary, starts: Array[Vector2i], half: int, center: Vector2i, r: int, lo: int, hi: int) -> Vector2i:
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var d2 := dx * dx + dy * dy
+			if d2 < lo or d2 > hi:
+				continue
+			var t := center + Vector2i(dx, dy)
+			if _free(map, used, starts, half, t):
+				return t
+	return Vector2i(-1, -1)
 
 
 static func _free(map: GameMap, used: Dictionary, starts: Array[Vector2i], half: int, t: Vector2i) -> bool:

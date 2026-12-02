@@ -17,12 +17,13 @@ func test_point_symmetric() -> void:
 
 
 func test_starts_clear() -> void:
-	var g := MapGenerator.generate(3)
-	for s in g.starts:
-		for dy in range(-8, 9):
-			for dx in range(-8, 9):
-				if dx * dx + dy * dy <= 64:
-					assert_eq(g.map.get_terrain(s + Vector2i(dx, dy)), GameMap.OPEN)
+	for seed in [3, 4, 5, 6]:
+		var g := MapGenerator.generate(seed)
+		for s in g.starts:
+			for dy in range(-8, 9):
+				for dx in range(-8, 9):
+					if dx * dx + dy * dy <= 64:
+						assert_eq(g.map.get_terrain(s + Vector2i(dx, dy)), GameMap.OPEN)
 
 
 func test_resources_mirrored_and_all_types_near_each_start() -> void:
@@ -42,3 +43,34 @@ func test_resources_on_open_tiles_and_starts_connected() -> void:
 			assert_false(seen.has(r.tile), "duplicate resource tile")
 			seen[r.tile] = true
 		assert_true(MapGenerator.starts_connected(g.map, g.starts[0], g.starts[1]))
+
+
+func test_resource_composition_distance_and_mirroring() -> void:
+	for seed in [1, 2, 3, 4, 5, 6, 7, 8]:
+		var g := MapGenerator.generate(seed)
+		var size: int = g.map.size
+		assert_eq(g.resources.size(), 66, "total count seed %d" % seed)
+		var counts: Dictionary = {}
+		var by_tile: Dictionary = {}
+		for r in g.resources:
+			counts[r.type] = counts.get(r.type, 0) + 1
+			by_tile[r.tile] = r.type
+			for s in g.starts:
+				assert_true((r.tile - s).length_squared() >= 25, "resource too close to start, seed %d" % seed)
+		assert_eq(by_tile.size(), 66, "distinct tiles seed %d" % seed)
+		assert_true(counts.get("food_crop", 0) >= 16, "food seed %d" % seed)
+		assert_true(counts.get("scrap_heap", 0) >= 16, "scrap seed %d" % seed)
+		assert_true(counts.get("fuel_well", 0) >= 6, "fuel seed %d" % seed)
+		assert_true(counts.get("tech_cache", 0) >= 4, "tech seed %d" % seed)
+		for r in g.resources:
+			var m := Vector2i(size - 1 - r.tile.x, size - 1 - r.tile.y)
+			assert_eq(by_tile.get(m, ""), r.type, "mirror seed %d" % seed)
+
+
+func test_starts_connected_false_when_walled() -> void:
+	var m := GameMap.new(8)
+	for y in 8:
+		m.set_terrain(Vector2i(4, y), GameMap.WATER)
+	assert_false(MapGenerator.starts_connected(m, Vector2i(1, 1), Vector2i(6, 6)))
+	m.set_terrain(Vector2i(4, 3), GameMap.OPEN)
+	assert_true(MapGenerator.starts_connected(m, Vector2i(1, 1), Vector2i(6, 6)))
