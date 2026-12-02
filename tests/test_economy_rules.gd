@@ -35,14 +35,14 @@ func test_pop_cap_counts_complete_only_and_caps_200() -> void:
 	assert_eq(Economy.pop_cap(w, 0), 200)
 
 
-func test_pop_used_counts_units_and_queued() -> void:
+func test_pop_used_counts_units_not_queued() -> void:
 	var w := World.new(GameMap.new(20), 2)
 	w.spawn_unit(0, "scavenger", Vector2i(1, 1))
 	w.spawn_unit(0, "militia", Vector2i(2, 1))
 	w.spawn_unit(1, "militia", Vector2i(3, 1))
 	var b := w.spawn_building(0, "barracks", Vector2i(10, 10))
 	b.queue = ["militia", "crossbow"]
-	assert_eq(Economy.pop_used(w, 0), 4)
+	assert_eq(Economy.pop_used(w, 0), 2)
 	assert_eq(Economy.pop_used(w, 1), 1)
 
 
@@ -76,3 +76,14 @@ func test_owned_building_filters() -> void:
 	assert_eq(w.owned_building(1, "x"), null)
 	assert_eq(w.owned_building(1, 999), null)
 	assert_eq(w.owned_building(1, u.id), null)
+
+
+func test_negative_nonint_and_bad_player_unaffordable() -> void:
+	var w := World.new(GameMap.new(20), 1)
+	assert_false(Economy.can_afford(w, 0, {"scrap": -5}))
+	assert_false(Economy.pay(w, 0, {"scrap": -5}))
+	assert_false(Economy.can_afford(w, 0, {"scrap": 1.5}))
+	assert_false(Economy.can_afford(w, 0, {"scrap": "1"}))
+	assert_false(Economy.can_afford(w, 3, {"scrap": 1}))
+	assert_false(Economy.pay(w, -1, {"scrap": 1}))
+	assert_eq(w.stock[0].scrap, 200)

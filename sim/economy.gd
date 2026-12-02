@@ -45,16 +45,11 @@ static func pop_cap(world: World, player: int) -> int:
 	return mini(total, Defs.POP_MAX)
 
 
-## Living units plus units queued for training (reserved population).
+## Number of the player's units (queued items do not count until they spawn).
 static func pop_used(world: World, player: int) -> int:
 	var total := 0
 	for id in world.sorted_ids():
 		var e: Entity = world.entities[id]
-		if e.owner != player:
-			continue
-		if e.kind == "unit":
-			total += int(Defs.stat(Defs.unit_def(e.type), "pop", 1))
-		elif e.kind == "building":
-			for q in e.queue:
-				total += int(Defs.stat(Defs.unit_def(q), "pop", 1))
+		if e.kind == "unit" and e.owner == player:
+			total += 1
 	return total
