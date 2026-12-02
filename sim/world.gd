@@ -185,6 +185,7 @@ func step(commands: Array) -> void:
 	Construction.update(self)
 	Production.update(self)
 	Gathering.update(self)
+	Combat.update(self)
 	tick += 1
 
 
@@ -217,6 +218,8 @@ func _apply_command(cmd: Dictionary) -> void:
 			_cmd_gather(cmd, _builders(units))
 		"stop":
 			_cmd_stop(cmd, units)
+		"attack":
+			_cmd_attack(player, cmd, units)
 
 
 func _cmd_train(player: int, cmd: Dictionary) -> void:
@@ -322,6 +325,37 @@ func _assign_builders(builders: Array, f: Entity) -> void:
 		Movement.plan_path(self, u, Pathfinder.approach_tile(map, f.tile, Fx.to_tile(u.pos), f.footprint))
 
 
+func _cmd_attack(player: int, cmd: Dictionary, units: Array) -> void:
+	var tid = cmd.get("target", null)
+	if typeof(tid) != TYPE_INT:
+		return
+	var target := get_entity(tid)
+	if target == null or target.owner < 0 or target.owner == player:
+		return
+	for id in units:
+		var u: Entity = entities[id]
+		_clear_gather(u)
+		u.timer = 0
+		u.path = []
+		u.path_pending = false
+		u.order = "attack"
+		u.target_id = tid
+		u.repath_at = 0
+
+
+## Applies already-armor-reduced damage; removes the target at hp <= 0.
+func damage(target: Entity, amount: int, attacker_id: int) -> void:
+	target.hp -= amount
+	target.last_attacker = attacker_id
+	if target.hp <= 0:
+		kill(target)
+
+
+## Immediate death: buildings unblock their tiles, a unit's carry is lost with it.
+func kill(e: Entity) -> void:
+	remove_entity(e.id)
+
+
 func _cmd_stop(_cmd: Dictionary, units: Array) -> void:
 	for id in units:
 		var u: Entity = entities[id]
@@ -339,12 +373,12 @@ func state_hash() -> int:
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
-			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d" % [
+			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d,%d,%d" % [
 				e.id, e.owner, e.kind, e.type, e.pos.x, e.pos.y, e.hp, e.amount,
 				e.order, e.gather_state, e.carry_res, e.carry, e.target_id, e.path.size(),
 				e.timer, e.gather_res, e.tile.x, e.tile.y, 1 if e.path_pending else 0,
 				1 if e.complete else 0, e.progress, ",".join(e.queue), e.train_timer,
-				e.rally.x, e.rally.y, e.cooldown,
+				e.rally.x, e.rally.y, e.cooldown, e.last_attacker, e.repath_at,
 			]
 		)
 	for s in stock:

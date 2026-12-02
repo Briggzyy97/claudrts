@@ -32,3 +32,7 @@ static func cancel(player: int, building_id: int) -> Dictionary:
 
 static func rally(player: int, building_id: int, tile: Vector2i) -> Dictionary:
 	return {"type": "rally", "player": player, "building": building_id, "tile": tile}
+
+
+static func attack(player: int, unit_ids: Array, target_id: int) -> Dictionary:
+	return {"type": "attack", "player": player, "units": unit_ids, "target": target_id}

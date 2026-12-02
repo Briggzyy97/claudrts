@@ -20,6 +20,7 @@ var queue: Array[String] = []
 var train_timer: int = 0
 var rally: Vector2i = Vector2i(-1, -1)
 var cooldown: int = 0
+var last_attacker: int = -1  # id of whoever last damaged this entity
 
 # unit state
 var order: String = "idle"  # "idle" | "move" | "gather" | "build" | "attack"
@@ -32,3 +33,4 @@ var gather_state: String = ""  # "to_resource" | "harvesting" | "to_dropoff"
 var carry_res: String = ""
 var carry: int = 0
 var timer: int = 0
+var repath_at: int = 0  # earliest tick for the next chase re-plan
