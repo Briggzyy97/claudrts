@@ -9,6 +9,8 @@ var entities: Dictionary = {}  # id -> Entity
 var next_id: int = 1
 var stock: Array = []  # per player: {resource: amount}
 var path_queue: Array = []  # FIFO of unit ids awaiting path computation
+# Per player: PackedByteArray(size*size), 1 = explored. Stub until fog (Task 9): all explored.
+var explored: Array = []
 # Ascending entity ids. Replaced (never mutated in place) on add/remove, so a snapshot
 # returned by sorted_ids() stays valid while entities spawn or die during iteration.
 var _ids: Array = []
@@ -18,6 +20,47 @@ func _init(p_map: GameMap, players: int) -> void:
 	map = p_map
 	for i in players:
 		stock.append(Defs.START_STOCK.duplicate())
+		var ex := PackedByteArray()
+		ex.resize(map.size * map.size)
+		ex.fill(1)
+		explored.append(ex)
+
+
+func is_explored(player: int, t: Vector2i) -> bool:
+	if player < 0 or player >= explored.size() or not map.in_bounds(t):
+		return false
+	return explored[player][t.y * map.size + t.x] == 1
+
+
+## Whether player may place a building of type with its footprint at top_left.
+func can_place(player: int, type: String, top_left: Vector2i) -> bool:
+	var def: Dictionary = Defs.building_def(type)
+	if def.is_empty():
+		return false
+	var size: int = def["size"]
+	for dy in size:
+		for dx in size:
+			var t := top_left + Vector2i(dx, dy)
+			if not map.is_passable(t) or not is_explored(player, t):
+				return false
+	for id in _ids:
+		var e: Entity = entities[id]
+		if e.kind != "unit":
+			continue
+		var d := e.tile - top_left
+		if d.x >= 0 and d.y >= 0 and d.x < size and d.y < size:
+			return false
+	return true
+
+
+## The player's own building with this id, else null (non-int ids included).
+func owned_building(player: int, id) -> Entity:
+	if typeof(id) != TYPE_INT:
+		return null
+	var e := get_entity(id)
+	if e == null or e.kind != "building" or e.owner != player:
+		return null
+	return e
 
 
 func _add(e: Entity) -> Entity:
