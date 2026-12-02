@@ -17,7 +17,8 @@ static func update(world: World) -> void:
 		if not Movement.arrived(u):
 			continue
 		if not Gathering.tile_adjacent(Fx.to_tile(u.pos), b):
-			Gathering.go_idle(u)  # path cut off short of the foundation
+			# pushed out of the ring (separation): walk back; path_ready idles it if unreachable
+			Movement.plan_path(world, u, Pathfinder.approach_tile(world.map, b.tile, Fx.to_tile(u.pos), b.footprint))
 			continue
 		_add_progress(world, b)
 		if b.complete:

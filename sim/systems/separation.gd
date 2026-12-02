@@ -10,7 +10,9 @@ const MAX_PUSH := 30
 ## destination tile is impassable. Local one-tile buckets keep this O(N) when spread out.
 static func update(world: World) -> void:
 	var units: Array = []
-	var buckets := {}  # Vector2i tile -> ascending unit ids
+	# Vector2i tile (at pass start) -> ascending unit ids; pushes are <= 30 so the 3x3
+	# neighbourhood still covers every pair within MIN_DIST.
+	var buckets := {}
 	for id in world.sorted_ids():
 		var e: Entity = world.entities[id]
 		if e.kind != "unit":
@@ -40,9 +42,10 @@ static func update(world: World) -> void:
 			var b: Entity = world.entities[bid]
 			var dx := b.pos.x - a.pos.x
 			var dy := b.pos.y - a.pos.y
-			var d := Fx.isqrt(dx * dx + dy * dy)
-			if d >= MIN_DIST:
+			var d2 := dx * dx + dy * dy
+			if d2 >= MIN_DIST * MIN_DIST:
 				continue
+			var d := Fx.isqrt(d2)
 			var p := mini((MIN_DIST - d) / 2, MAX_PUSH)
 			var push: Vector2i
 			if d == 0:
