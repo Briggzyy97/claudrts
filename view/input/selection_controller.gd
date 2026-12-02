@@ -81,9 +81,8 @@ func _finish_select(additive: bool) -> void:
 	else:
 		var g: Variant = ground_at(_drag_end)
 		if g != null:
-			var id := OrderLogic.entity_at(world, Vector2(g.x, g.z))
-			var e: Entity = world.get_entity(id) if id >= 0 else null
-			if e != null and e.kind == "unit" and e.owner == player:
+			var id := OrderLogic.left_click_unit(world, player, Vector2(g.x, g.z))
+			if id >= 0:
 				ids = [id]
 	if additive:
 		var merged := selected.duplicate()
@@ -105,7 +104,7 @@ func _right_click(screen: Vector2) -> void:
 	var world: World = game.world
 	var max_t := world.map.size - 1
 	var tile := Vector2i(clampi(int(floor(g.x)), 0, max_t), clampi(int(floor(g.z)), 0, max_t))
-	var clicked := OrderLogic.entity_at(world, Vector2(g.x, g.z))
+	var clicked := OrderLogic.right_click_target(world, Vector2(g.x, g.z))
 	var cmd := OrderLogic.order_for_right_click(world, game.local_player, selected, clicked, tile)
 	if not cmd.is_empty():
 		game.driver.queue(cmd)

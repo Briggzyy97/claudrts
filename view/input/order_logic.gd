@@ -17,28 +17,50 @@ static func units_in_rect(world: World, player: int, rect: Rect2, project: Calla
 
 
 ## Entity under/near a ground point (tiles, float). -1 if none.
-static func entity_at(world: World, ground: Vector2, radius_milli: int = 700) -> int:
+## `kinds` (e.g. ["unit"]) restricts entity kinds (empty = any); `owner` restricts the
+## owner (-2 = any). An entity whose tile / footprint contains the point beats one that
+## is merely within `radius_milli`; then nearer wins; then lower id.
+static func entity_at(world: World, ground: Vector2, radius_milli: int = 700, kinds: Array = [], owner: int = -2) -> int:
 	var g := Vector2i(int(round(ground.x * Fx.SCALE)), int(round(ground.y * Fx.SCALE)))
 	var best := -1
+	var best_in := false
 	var best_d := 0
 	for id in world.sorted_ids():
 		var e: Entity = world.entities[id]
-		var d: int
+		if not kinds.is_empty() and not kinds.has(e.kind):
+			continue
+		if owner != -2 and e.owner != owner:
+			continue
+		var cell := Fx.to_tile(e.pos) if e.kind == "unit" else e.tile
+		var f := maxi(e.footprint, 1)
+		var lo := cell * Fx.SCALE
+		var hi := (cell + Vector2i(f, f)) * Fx.SCALE
+		var inside := g.x >= lo.x and g.x < hi.x and g.y >= lo.y and g.y < hi.y
+		var d := Fx.dist(g, e.pos)
 		if e.kind == "building":
-			var lo := e.tile * Fx.SCALE
-			var hi := (e.tile + Vector2i(e.footprint, e.footprint)) * Fx.SCALE
-			if g.x >= lo.x and g.x < hi.x and g.y >= lo.y and g.y < hi.y:
-				d = 0
-			else:
+			if not inside:
 				continue
-		else:
-			d = Fx.dist(g, e.pos)
-			if d > radius_milli:
-				continue
-		if best == -1 or d < best_d:
+			d = 0
+		elif not inside and d > radius_milli:
+			continue
+		if best == -1 or (inside and not best_in) or (inside == best_in and d < best_d):
 			best = id
+			best_in = inside
 			best_d = d
 	return best
+
+
+## Left-click pick: only `player`'s own units.
+static func left_click_unit(world: World, player: int, ground: Vector2) -> int:
+	return entity_at(world, ground, 700, ["unit"], player)
+
+
+## Right-click pick: a resource (within its tile or radius) first, else any entity.
+static func right_click_target(world: World, ground: Vector2) -> int:
+	var res := entity_at(world, ground, 700, ["resource"])
+	if res >= 0:
+		return res
+	return entity_at(world, ground)
 
 
 static func order_for_right_click(world: World, player: int, unit_ids: Array, clicked_id: int, tile: Vector2i) -> Dictionary:
