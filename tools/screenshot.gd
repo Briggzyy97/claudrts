@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders scenes/game.tscn and saves the viewport as a PNG.
-## Usage: godot --path . -s tools/screenshot.gd -- --out=<path.png> [--seed=N]
+## Usage: godot --path . -s tools/screenshot.gd -- --out=<path.png> [--seed=N] [--demo-gather] [--demo-select]
 
 const WAIT_FRAMES := 30
 
@@ -24,6 +24,7 @@ func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames < WAIT_FRAMES:
 		return false
+	DirAccess.make_dir_recursive_absolute(_out.get_base_dir())
 	var img := root.get_texture().get_image()
 	var err := img.save_png(_out)
 	print("screenshot ", _out, " ", img.get_size(), " err=", err)

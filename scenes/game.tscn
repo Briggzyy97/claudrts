@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://view/map_view.gd" id="2_map"]
 [ext_resource type="Script" path="res://view/entity_view.gd" id="3_ent"]
 [ext_resource type="Script" path="res://view/rts_camera.gd" id="4_cam"]
+[ext_resource type="Script" path="res://view/hud.gd" id="5_hud"]
+[ext_resource type="Script" path="res://view/input/selection_controller.gd" id="6_sel"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.42, 0.62, 0.82, 1)
@@ -73,3 +75,17 @@ script = ExtResource("3_ent")
 fov = 50.0
 far = 400.0
 script = ExtResource("4_cam")
+
+[node name="Ui" type="CanvasLayer" parent="."]
+
+[node name="SelectionController" type="Control" parent="Ui"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_sel")
+
+[node name="Hud" type="PanelContainer" parent="Ui"]
+script = ExtResource("5_hud")

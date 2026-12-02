@@ -17,6 +17,8 @@ const HUB_HEIGHT := 2.0
 const RESOURCE_MIN_SCALE := 0.35
 
 var nodes: Dictionary = {}  # entity id -> MeshInstance3D
+var rings: Dictionary = {}  # entity id -> selection ring MeshInstance3D (child of the entity node)
+var selected_ids: Array = []
 
 var _meshes: Dictionary = {}  # key -> Mesh
 var _materials: Dictionary = {}  # key -> Material
@@ -42,6 +44,42 @@ func sync(world: World, alpha: float) -> void:
 		if not seen.has(id):
 			nodes[id].queue_free()
 			nodes.erase(id)
+			rings.erase(id)
+	_refresh_rings()
+
+
+## Shows a ring under each listed unit; ids without an entity are ignored.
+func set_selected(ids: Array) -> void:
+	selected_ids = ids.duplicate()
+	_refresh_rings()
+
+
+func _refresh_rings() -> void:
+	for id in rings.keys():
+		if not selected_ids.has(id) or not nodes.has(id):
+			rings[id].queue_free()
+			rings.erase(id)
+	for id in selected_ids:
+		if rings.has(id) or not nodes.has(id):
+			continue
+		var ring := MeshInstance3D.new()
+		ring.name = "SelectionRing"
+		ring.mesh = _mesh("ring")
+		ring.material_override = _ring_material()
+		ring.position = Vector3(0.0, -UNIT_HEIGHT * 0.5 + 0.06, 0.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nodes[id].add_child(ring)
+		rings[id] = ring
+
+
+func _ring_material() -> Material:
+	if _materials.has("ring"):
+		return _materials["ring"]
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.45, 1.0, 0.55)
+	_materials["ring"] = mat
+	return mat
 
 
 func _create(e: Entity) -> MeshInstance3D:
@@ -85,6 +123,15 @@ func _mesh(key: String) -> Mesh:
 		return _meshes[key]
 	var m: Mesh
 	match key:
+		"ring":
+			var t := TorusMesh.new()
+			t.inner_radius = 0.5
+			t.outer_radius = 0.6
+			t.rings = 24
+			t.ring_segments = 6
+			var st := SurfaceTool.new()  # flatten so it lies on the ground
+			st.append_from(t, 0, Transform3D(Basis.from_scale(Vector3(1, 0.15, 1)), Vector3.ZERO))
+			m = st.commit()
 		"unit":
 			var c := CapsuleMesh.new()
 			c.radius = UNIT_RADIUS
