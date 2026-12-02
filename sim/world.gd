@@ -183,6 +183,7 @@ func step(commands: Array) -> void:
 			_apply_command(cmd)
 	Movement.service_paths(self)
 	Movement.update(self)
+	Separation.update(self)
 	grid.rebuild(self)
 	Construction.update(self)
 	Production.update(self)

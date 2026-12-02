@@ -37,6 +37,9 @@ static func _harvesting(world: World, u: Entity) -> void:
 	if t == null:
 		_retarget(world, u)
 		return
+	if not adjacent(u, t):
+		start_to_resource(world, u, t)  # pushed out of reach: walk back
+		return
 	var def: Dictionary = Defs.unit_def(u.type)
 	u.timer += 1
 	if u.timer < int(def["gather_ticks"]):

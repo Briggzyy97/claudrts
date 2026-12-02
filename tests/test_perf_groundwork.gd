@@ -46,12 +46,13 @@ func test_big_group_move_budgeted_and_spread() -> void:
 		var t0 := Time.get_ticks_usec()
 		w.step([])
 		worst = maxi(worst, Time.get_ticks_usec() - t0)
-	var tiles := {}
+	# Separation pushes settled units off tile centres, so distinct tiles no longer holds;
+	# the group still ends spread out (no two units closer than 500 milli-tiles).
 	for id in ids:
-		var u: Entity = w.get_entity(id)
-		assert_eq(u.order, "idle")
-		tiles[u.tile] = true
-	assert_eq(tiles.size(), 100)
+		assert_eq(w.get_entity(id).order, "idle")
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			assert_true(Fx.dist(w.get_entity(ids[i]).pos, w.get_entity(ids[j]).pos) >= 500)
 	assert_true(worst < 30000, "worst tick %d us" % worst)
 
 
