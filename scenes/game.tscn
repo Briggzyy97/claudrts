@@ -8,6 +8,9 @@
 [ext_resource type="Script" path="res://view/input/selection_controller.gd" id="6_sel"]
 [ext_resource type="Script" path="res://view/fog_view.gd" id="7_fog"]
 [ext_resource type="Script" path="res://view/health_bars.gd" id="8_bars"]
+[ext_resource type="Script" path="res://view/ui/placement.gd" id="9_place"]
+[ext_resource type="Script" path="res://view/ui/selection_panel.gd" id="10_selpanel"]
+[ext_resource type="Script" path="res://view/ui/end_overlay.gd" id="11_end"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.42, 0.62, 0.82, 1)
@@ -79,6 +82,9 @@ script = ExtResource("8_bars")
 [node name="FogView" type="Node" parent="."]
 script = ExtResource("7_fog")
 
+[node name="Placement" type="Node3D" parent="."]
+script = ExtResource("9_place")
+
 [node name="RtsCamera" type="Camera3D" parent="."]
 fov = 50.0
 far = 400.0
@@ -97,3 +103,30 @@ script = ExtResource("6_sel")
 
 [node name="Hud" type="PanelContainer" parent="Ui"]
 script = ExtResource("5_hud")
+
+[node name="BottomBar" type="PanelContainer" parent="Ui"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -210.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Row" type="HBoxContainer" parent="Ui/BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="SelectionPanel" type="PanelContainer" parent="Ui/BottomBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("10_selpanel")
+
+[node name="EndOverlay" type="Control" parent="Ui"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("11_end")

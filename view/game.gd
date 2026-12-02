@@ -12,6 +12,13 @@ var world: World
 @onready var camera: RtsCamera = $RtsCamera
 @onready var hud: Hud = $Ui/Hud
 @onready var selection: SelectionController = $Ui/SelectionController
+@onready var placement: Placement = $Placement
+@onready var bottom_bar: PanelContainer = $Ui/BottomBar
+@onready var selection_panel: SelectionPanel = $Ui/BottomBar/Row/SelectionPanel
+@onready var end_overlay: EndOverlay = $Ui/EndOverlay
+
+var command_card: CommandCard.View
+var _place_hint: Label
 
 
 func _ready() -> void:
@@ -19,6 +26,7 @@ func _ready() -> void:
 	var demo_gather := false
 	var demo_select := false
 	var demo_fog := false
+	var demo_ui := ""
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -29,6 +37,8 @@ func _ready() -> void:
 			demo_select = true
 		elif arg == "--demo-fog":
 			demo_fog = true
+		elif arg == "--demo-ui" or arg == "--demo-ui-hub" or arg == "--demo-end":
+			demo_ui = arg
 		elif arg.begins_with("--out="):
 			screenshot_mode = true
 	world = MatchSetup.create(seed)
@@ -43,14 +53,18 @@ func _ready() -> void:
 	hud.world = world
 	hud.player = local_player
 	selection.game = self
+	selection.placement = placement
+	_build_ui()
 	if demo_gather:
 		_demo_gather(screenshot_mode)
 	if demo_select:
 		selection._set_selection(_own_scavengers())
 	if demo_fog and screenshot_mode:
 		_demo_fog()
+	if demo_ui != "" and screenshot_mode:
+		_demo_ui(demo_ui)
 	_sync_view()
-	if demo_select or demo_fog:
+	if demo_select or demo_fog or demo_ui != "":
 		entity_view.set_selected(selection.selected)
 
 
@@ -95,6 +109,73 @@ func _sync_view() -> void:
 	fog_view.sync()
 	entity_view.sync(world, driver.alpha())
 	health_bars.sync(world, entity_view)
+	selection_panel.show_selection(world, local_player, selection.selected)
+	command_card.show_buttons(selection.current_buttons(), world.stock[local_player])
+	_place_hint.visible = placement.active()
+	if placement.active():
+		var state := "" if placement.valid else "  ·  can't build here"
+		_place_hint.text = "Placing %s%s   —   Left-click: place   Shift: keep placing   Right-click / Esc: cancel" % [
+				UiStyle.display_name(placement.type), state]
+
+
+## Bottom bar (selection panel left, command card right) and end overlay.
+func _build_ui() -> void:
+	var sb := UiStyle.panel(UiStyle.PANEL_BG, 0, 14)
+	sb.set_border_width_all(0)
+	sb.border_width_top = 1
+	bottom_bar.add_theme_stylebox_override("panel", sb)
+	bottom_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	command_card = CommandCard.View.new()
+	command_card.size_flags_horizontal = Control.SIZE_SHRINK_END
+	command_card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	$Ui/BottomBar/Row.add_child(command_card)
+	command_card.activated.connect(selection.activate)
+	_place_hint = UiStyle.label("", 16)
+	_place_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place_hint.add_theme_constant_override("outline_size", 4)
+	_place_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_place_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_place_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_place_hint.offset_top = bottom_bar.offset_top - 34
+	_place_hint.offset_bottom = bottom_bar.offset_top - 8
+	_place_hint.visible = false
+	$Ui.add_child(_place_hint)
+	$Ui.move_child(end_overlay, -1)
+	end_overlay.world = world
+	end_overlay.player = local_player
+
+
+## Screenshot-only UI scenes. --demo-ui: scavengers selected, placing a barracks
+## on a valid spot. --demo-ui-hub: hub selected with scavengers queued.
+## --demo-end: player 1's buildings removed so the victory overlay shows.
+func _demo_ui(which: String) -> void:
+	driver.advance(driver.tick_length())  # first step reveals the start area
+	var hub := _find_hub(local_player)
+	if hub == null:
+		return
+	var c := hub.tile + Vector2i(1, 1)
+	match which:
+		"--demo-ui":
+			selection._set_selection(_own_scavengers())
+			placement.begin("barracks")
+			for r in 8:
+				var spot := c + Vector2i(5 + r, 0)
+				if Placement.is_valid(world, local_player, "barracks", Placement.top_left_for(spot, 3)):
+					selection.pin_placement(spot)
+					break
+			camera.look_at_ground(Vector3(c.x + 3.0, 0.0, c.y + 2.0))
+		"--demo-ui-hub":
+			for i in 3:
+				driver.queue(Commands.train(local_player, hub.id, "scavenger"))
+			for i in 110:
+				driver.advance(driver.tick_length())
+			selection._set_selection([hub.id])
+		"--demo-end":
+			for id in world.sorted_ids().duplicate():
+				var e: Entity = world.entities[id]
+				if e.kind == "building" and e.owner != local_player:
+					world.remove_entity(id)
+			driver.advance(driver.tick_length())
 
 
 func _find_hub(player: int) -> Entity:

@@ -15,6 +15,7 @@ var nodes: Dictionary = {}  # entity id -> MeshInstance3D
 var rings: Dictionary = {}  # entity id -> selection ring MeshInstance3D (child of the entity node)
 var sites: Dictionary = {}  # building id -> construction frame MeshInstance3D (child)
 var selected_ids: Array = []
+var footprints: Dictionary = {}  # building id -> footprint (selection ring size)
 
 var _selected_set: Dictionary = {}
 var _meshes: Dictionary = {}  # key -> Mesh
@@ -57,6 +58,7 @@ func sync(world: World, alpha: float) -> void:
 			nodes.erase(id)
 			rings.erase(id)
 			sites.erase(id)
+			footprints.erase(id)
 	_refresh_rings()
 
 
@@ -86,6 +88,9 @@ func _refresh_rings() -> void:
 		ring.mesh = _mesh("ring")
 		ring.material_override = _ring_material()
 		ring.position = Vector3(0.0, 0.06, 0.0)
+		if footprints.has(id):
+			var r: float = footprints[id] * 0.95
+			ring.scale = Vector3(r, 1.0, r)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		nodes[id].add_child(ring)
 		rings[id] = ring
@@ -109,6 +114,7 @@ func _create(e: Entity) -> MeshInstance3D:
 		"resource":
 			mi.material_override = _resource_material(e.type)
 		"building":
+			footprints[e.id] = maxi(e.footprint, 1)
 			mi.material_override = _team_material(e.owner, not e.complete)
 			var site := MeshInstance3D.new()
 			site.name = "Site"

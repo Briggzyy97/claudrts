@@ -20,7 +20,8 @@ static func units_in_rect(world: World, player: int, rect: Rect2, project: Calla
 ## `kinds` (e.g. ["unit"]) restricts entity kinds (empty = any); `owner` restricts the
 ## owner (-2 = any). An entity whose tile / footprint contains the point beats one that
 ## is merely within `radius_milli`; then nearer wins; then lower id.
-static func entity_at(world: World, ground: Vector2, radius_milli: int = 700, kinds: Array = [], owner: int = -2) -> int:
+## `viewer` >= 0 skips entities that player cannot see (ViewRules.entity_visible_to).
+static func entity_at(world: World, ground: Vector2, radius_milli: int = 700, kinds: Array = [], owner: int = -2, viewer: int = -1) -> int:
 	var g := Vector2i(int(round(ground.x * Fx.SCALE)), int(round(ground.y * Fx.SCALE)))
 	var best := -1
 	var best_in := false
@@ -30,6 +31,8 @@ static func entity_at(world: World, ground: Vector2, radius_milli: int = 700, ki
 		if not kinds.is_empty() and not kinds.has(e.kind):
 			continue
 		if owner != -2 and e.owner != owner:
+			continue
+		if viewer >= 0 and not ViewRules.entity_visible_to(world, viewer, e):
 			continue
 		var cell := Fx.to_tile(e.pos) if e.kind == "unit" else e.tile
 		var f := maxi(e.footprint, 1)
@@ -55,18 +58,65 @@ static func left_click_unit(world: World, player: int, ground: Vector2) -> int:
 	return entity_at(world, ground, 700, ["unit"], player)
 
 
+## Left-click pick: `player`'s own unit or building (a click inside a building's
+## footprint picks the building).
+static func left_click_pick(world: World, player: int, ground: Vector2) -> int:
+	return entity_at(world, ground, 700, ["unit", "building"], player, player)
+
+
+## New selection after picking `picked` ids. A selection is either own units or one
+## own building: adding a building replaces units and vice versa.
+static func merge_selection(world: World, current: Array, picked: Array, additive: bool) -> Array:
+	if not additive or picked.is_empty():
+		return picked.duplicate()
+	var first := world.get_entity(picked[0])
+	if first == null or first.kind == "building":
+		return picked.duplicate()
+	var out: Array = []
+	for id in current:
+		var e := world.get_entity(id)
+		if e != null and e.kind == "unit":
+			out.append(id)
+	for id in picked:
+		if not out.has(id):
+			out.append(id)
+	out.sort()
+	return out
+
+
 ## Right-click pick: a resource (within its tile or radius) first, else any entity.
-static func right_click_target(world: World, ground: Vector2) -> int:
-	var res := entity_at(world, ground, 700, ["resource"])
+## With `viewer` >= 0, entities hidden from that player by fog are ignored.
+static func right_click_target(world: World, ground: Vector2, viewer: int = -1) -> int:
+	var res := entity_at(world, ground, 700, ["resource"], -2, viewer)
 	if res >= 0:
 		return res
-	return entity_at(world, ground)
+	return entity_at(world, ground, 700, [], -2, viewer)
 
 
-static func order_for_right_click(world: World, player: int, unit_ids: Array, clicked_id: int, tile: Vector2i) -> Dictionary:
-	if unit_ids.is_empty():
+## Order for a right-click. `selection` is own units, or a single own building.
+static func order_for_right_click(world: World, player: int, selection: Array, clicked_id: int, tile: Vector2i) -> Dictionary:
+	if selection.is_empty():
 		return {}
+	var first := world.get_entity(selection[0])
+	if first != null and first.kind == "building":
+		if selection.size() == 1 and first.owner == player and not Defs.building_def(first.type).get("trains", []).is_empty():
+			return Commands.rally(player, first.id, tile)
+		return {}
+	var has_builder := false
+	for id in selection:
+		var u := world.get_entity(id)
+		if u != null and u.kind == "unit" and Defs.unit_def(u.type).get("builder", false):
+			has_builder = true
 	var clicked: Entity = world.get_entity(clicked_id) if clicked_id >= 0 else null
-	if clicked != null and clicked.kind == "resource":
-		return Commands.gather(player, unit_ids, clicked_id)
-	return Commands.move(player, unit_ids, tile)
+	if clicked != null:
+		if clicked.kind != "resource" and clicked.owner >= 0 and clicked.owner != player:
+			return Commands.attack(player, selection, clicked_id)
+		if has_builder:
+			if clicked.kind == "resource":
+				return Commands.gather(player, selection, clicked_id)
+			if clicked.kind == "building" and clicked.owner == player:
+				if not clicked.complete:
+					return Commands.assist(player, selection, clicked_id)
+				if clicked.type == "farm":
+					return Commands.gather(player, selection, clicked_id)
+	return Commands.move(player, selection, tile)

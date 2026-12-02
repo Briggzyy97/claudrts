@@ -51,12 +51,18 @@ godot --path . -- --seed=7  # any integer seed; same seed = same map
 
 | Input | Action |
 | --- | --- |
-| Left-click | Select one of your units (replaces the selection) |
+| Left-click | Select one of your units or buildings (replaces the selection) |
 | Left-drag | Box-select your units inside the rectangle |
-| Shift + left-click / drag | Add to the current selection |
-| Right-click ground | Move the selected units there |
-| Right-click a resource node | Gather from it (scavengers carry loads back to the hub) |
-| WASD / arrow keys / mouse at screen edge | Pan the camera |
+| Shift + left-click / drag | Add units to the current selection |
+| Right-click ground | Move the selected units there (building selected: set its rally point) |
+| Right-click a resource node / own farm | Gather from it (scavengers carry loads back to a drop-off) |
+| Right-click an enemy unit or building | Attack it |
+| Right-click own unfinished building | Help build it (scavengers) |
+| Command card buttons / Q W E R, A S D F | Scavengers: build (shelter, farm, scrapyard, fuel depot / barracks, watchtower, wall, hub). Building: train (Q, W…); X cancels the last queued unit |
+| Placing a building | Left-click places, Shift + left-click keeps placing, right-click / Esc cancels |
+| Ctrl + 1..9 / 1..9 | Assign / recall a control group |
+| Esc | Cancel placement, else clear the selection |
+| Arrow keys / mouse at screen edge | Pan the camera |
 | Mouse wheel | Zoom in / out |
 
 ## Screenshot tool
@@ -66,7 +72,7 @@ Headless machines need a virtual X server:
 
 ```bash
 xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
-  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--cam-height=H]
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--cam-height=H]
 ```
 
 (If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
@@ -78,4 +84,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
 | `--demo-gather` | Orders player 0's scavengers to the nearest scrap heap and fast-forwards ~40 s of sim before capture |
 | `--demo-select` | Selects player 0's scavengers so the selection rings show |
 | `--demo-fog` | Builds a test scene for fog/scaffold/health-bar checks: one of each player-0 building, a half-built barracks, damaged units, a scavenger sent out (~20 s fast-forward) leaving explored-but-not-visible ground, and player-1 units/buildings in and out of sight (screenshot tool only) |
+| `--demo-ui` | Selects player 0's scavengers and shows the barracks placement ghost on a valid spot (screenshot tool only) |
+| `--demo-ui-hub` | Queues three scavengers at player 0's hub, runs ~5 s, selects the hub (screenshot tool only) |
+| `--demo-end` | Removes player 1's buildings so the Victory overlay shows (screenshot tool only) |
 | `--cam-height=H` | Camera height in metres (12–60) for the capture |

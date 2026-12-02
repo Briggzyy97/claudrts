@@ -1,35 +1,66 @@
 class_name Hud
 extends PanelContainer
-## Top bar with the local player's stockpile.
+## Top bar with the local player's stockpile and population.
 
 var world: World
 var player := 0
 
-var _label: Label
+var _res_labels: Dictionary = {}  # resource -> Label
+var _pop_label: Label
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_TOP_WIDE)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.08, 0.1, 0.72)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	mouse_filter = Control.MOUSE_FILTER_STOP  # clicks on the bar never reach the world
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	var sb := UiStyle.panel(UiStyle.PANEL_BG, 0, 0)
+	sb.set_border_width_all(0)
+	sb.border_width_bottom = 1
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
 	add_theme_stylebox_override("panel", sb)
-	_label = Label.new()
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label.add_theme_font_size_override("font_size", 22)
-	_label.add_theme_color_override("font_color", Color("#f2e8d0"))
-	add_child(_label)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 30)
+	add_child(row)
+	for r in Defs.RESOURCES:
+		row.add_child(_stat(UiStyle.RESOURCE_COLORS[r], r.capitalize()))
+		_res_labels[r] = row.get_child(row.get_child_count() - 1).get_child(1)
+	row.add_child(_stat(Color(0.9, 0.85, 0.75), "Pop"))
+	_pop_label = row.get_child(row.get_child_count() - 1).get_child(1)
+
+
+func _stat(color: Color, tip: String) -> Control:
+	var box := HBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.tooltip_text = tip
+	box.add_theme_constant_override("separation", 8)
+	var sw := ColorRect.new()
+	sw.color = color
+	sw.custom_minimum_size = Vector2(14, 14)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(sw)
+	box.add_child(UiStyle.label("", 20))
+	return box
 
 
 func _process(_delta: float) -> void:
-	if world == null or _label == null:
+	if world == null or _pop_label == null:
 		return
-	_label.text = format_stock(world.stock[player])
+	var s: Dictionary = world.stock[player]
+	for r in _res_labels:
+		_res_labels[r].text = "%s %d" % [r.capitalize(), s[r]]
+	var used := Economy.pop_used(world, player)
+	var cap := Economy.pop_cap(world, player)
+	_pop_label.text = format_pop(used, cap)
+	_pop_label.add_theme_color_override("font_color", UiStyle.BAD if used >= cap else UiStyle.TEXT)
 
 
 static func format_stock(s: Dictionary) -> String:
 	return "Food %d · Scrap %d · Fuel %d · Tech %d" % [s["food"], s["scrap"], s["fuel"], s["tech"]]
+
+
+static func format_pop(used: int, cap: int) -> String:
+	return "Pop %d/%d" % [used, cap]
