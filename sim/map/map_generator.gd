@@ -16,12 +16,47 @@ const NODE_TYPES := ["food_crop", "scrap_heap", "fuel_well", "tech_cache"]
 
 
 static func generate(seed: int, size: int = 128) -> Dictionary:
+	return _generate(seed, size, MAX_ATTEMPTS)
+
+
+## `post_build` (tests only) may alter each attempt's map before the connectivity check.
+static func _generate(seed: int, size: int, max_attempts: int, post_build: Callable = Callable()) -> Dictionary:
 	var result: Dictionary = {}
-	for attempt in MAX_ATTEMPTS:
+	for attempt in maxi(max_attempts, 1):
 		result = _build(seed + attempt, size)
+		if post_build.is_valid():
+			post_build.call(result.map)
 		if starts_connected(result.map, result.starts[0], result.starts[1]):
-			break
+			return result
+	_carve_corridor(result)
 	return result
+
+
+## Last resort when every attempt is disconnected: open a 3-wide L-shaped corridor from
+## start 0 (along its row, then down start 1's column) plus its point mirror, and drop
+## resource nodes on corridor tiles (mirror pairs go together) so they cannot block it.
+static func _carve_corridor(result: Dictionary) -> void:
+	var map: GameMap = result.map
+	var size := map.size
+	var a: Vector2i = result.starts[0]
+	var b: Vector2i = result.starts[1]
+	var carved: Dictionary = {}
+	for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+		for w in range(-1, 2):
+			carved[Vector2i(x, a.y + w)] = true
+	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+		for w in range(-1, 2):
+			carved[Vector2i(b.x + w, y)] = true
+	for t in carved.keys():
+		carved[Vector2i(size - 1 - t.x, size - 1 - t.y)] = true
+	for t in carved.keys():
+		if map.in_bounds(t):
+			map.set_terrain(t, GameMap.OPEN)
+	var kept: Array = []
+	for r in result.resources:
+		if not carved.has(r.tile):
+			kept.append(r)
+	result.resources = kept
 
 
 static func _build(seed: int, size: int) -> Dictionary:

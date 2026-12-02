@@ -74,3 +74,39 @@ func test_starts_connected_false_when_walled() -> void:
 	assert_false(MapGenerator.starts_connected(m, Vector2i(1, 1), Vector2i(6, 6)))
 	m.set_terrain(Vector2i(4, 3), GameMap.OPEN)
 	assert_true(MapGenerator.starts_connected(m, Vector2i(1, 1), Vector2i(6, 6)))
+
+
+## Seals every attempt with a point-symmetric water band on the anti-diagonal.
+func _wall_off(m: GameMap) -> void:
+	for y in m.size:
+		for x in m.size:
+			var s := x + y
+			if s >= m.size - 2 and s <= m.size:
+				m.set_terrain(Vector2i(x, y), GameMap.WATER)
+
+
+func test_all_attempts_disconnected_carves_corridor() -> void:
+	var g := MapGenerator._generate(7, 128, 3, _wall_off)
+	var m: GameMap = g.map
+	assert_true(MapGenerator.starts_connected(m, g.starts[0], g.starts[1]))
+	for y in m.size:
+		for x in m.size:
+			if m.get_terrain(Vector2i(x, y)) != m.get_terrain(Vector2i(m.size - 1 - x, m.size - 1 - y)):
+				assert_true(false, "asymmetric at %d,%d" % [x, y])
+				return
+	# Corridor is 3 wide where it crosses the band.
+	for dy in [-1, 0, 1]:
+		assert_eq(m.get_terrain(Vector2i(111, 16 + dy)), GameMap.OPEN)
+	# Resources stay on open tiles, mirrored, and never block the corridor once spawned.
+	var by_tile: Dictionary = {}
+	for r in g.resources:
+		assert_eq(m.get_terrain(r.tile), GameMap.OPEN)
+		by_tile[r.tile] = r.type
+	for r in g.resources:
+		assert_eq(by_tile.get(Vector2i(m.size - 1 - r.tile.x, m.size - 1 - r.tile.y), ""), r.type)
+	var w := World.new(m, 2)
+	for r in g.resources:
+		w.spawn_resource(r.type, r.tile)
+	assert_true(m.region_of(g.starts[0]) >= 0)
+	assert_eq(m.region_of(g.starts[0]), m.region_of(g.starts[1]))
+	assert_eq(g.map.terrain, MapGenerator._generate(7, 128, 3, _wall_off).map.terrain)
