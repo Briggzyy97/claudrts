@@ -34,3 +34,7 @@ var carry_res: String = ""
 var carry: int = 0
 var timer: int = 0
 var repath_at: int = 0  # earliest tick for the next chase re-plan
+var chase_tile: Vector2i = Vector2i(-1, -1)  # tile of the unit when it last planned a chase
+var ignore_id: int = -1  # target auto-acquire skips (found unreachable)
+var ignore_until: int = 0
+var auto_target: bool = false  # current attack target was auto-acquired (leash applies)

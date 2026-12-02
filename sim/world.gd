@@ -8,6 +8,7 @@ var map: GameMap
 var entities: Dictionary = {}  # id -> Entity
 var next_id: int = 1
 var stock: Array = []  # per player: {resource: amount}
+var grid := SpatialGrid.new()
 var path_queue: Array = []  # FIFO of unit ids awaiting path computation
 # Per player: PackedByteArray(size*size), 1 = explored. Stub until fog (Task 9): all explored.
 var explored: Array = []
@@ -182,6 +183,7 @@ func step(commands: Array) -> void:
 			_apply_command(cmd)
 	Movement.service_paths(self)
 	Movement.update(self)
+	grid.rebuild(self)
 	Construction.update(self)
 	Production.update(self)
 	Gathering.update(self)
@@ -341,6 +343,8 @@ func _cmd_attack(player: int, cmd: Dictionary, units: Array) -> void:
 		u.order = "attack"
 		u.target_id = tid
 		u.repath_at = 0
+		u.chase_tile = Vector2i(-1, -1)
+		u.auto_target = false
 
 
 ## Applies already-armor-reduced damage; removes the target at hp <= 0.
