@@ -90,3 +90,29 @@ func test_group_ordered_into_pocket_ends_idle_beside_it() -> void:
 		assert_eq(u.order, "idle")
 		var t := Fx.to_tile(u.pos)
 		assert_true(maxi(absi(t.x - 26), absi(t.y - 26)) <= 3, "unit %d ended at %s" % [id, t])
+
+
+## Point-mirrored top-left tile of an entity (footprint-aware).
+func _mirror_tile(size: int, e: Entity) -> Vector2i:
+	var f := maxi(e.footprint, 1)
+	return Vector2i(size - e.tile.x - f, size - e.tile.y - f)
+
+
+func test_match_setup_point_symmetric() -> void:
+	for seed in [1, 21]:
+		var w := MatchSetup.create(seed)
+		var size := w.map.size
+		var ids := w.sorted_ids()
+		for id in ids:
+			var e: Entity = w.entities[id]
+			if e.owner == 1:
+				continue
+			var want_owner := 1 if e.owner == 0 else -1
+			var want_tile := _mirror_tile(size, e)
+			var found := false
+			for jd in ids:
+				var o: Entity = w.entities[jd]
+				if o.owner == want_owner and o.kind == e.kind and o.type == e.type and o.tile == want_tile:
+					found = true
+					break
+			assert_true(found, "seed %d: no mirror for %s %s at %s" % [seed, e.kind, e.type, e.tile])
