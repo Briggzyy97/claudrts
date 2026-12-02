@@ -377,12 +377,13 @@ func state_hash() -> int:
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
-			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d,%d,%d" % [
+			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d,%d,%d,%d:%d,%d,%d,%d" % [
 				e.id, e.owner, e.kind, e.type, e.pos.x, e.pos.y, e.hp, e.amount,
 				e.order, e.gather_state, e.carry_res, e.carry, e.target_id, e.path.size(),
 				e.timer, e.gather_res, e.tile.x, e.tile.y, 1 if e.path_pending else 0,
 				1 if e.complete else 0, e.progress, ",".join(e.queue), e.train_timer,
 				e.rally.x, e.rally.y, e.cooldown, e.last_attacker, e.repath_at,
+				e.chase_tile.x, e.chase_tile.y, e.ignore_id, e.ignore_until, 1 if e.auto_target else 0,
 			]
 		)
 	for s in stock:

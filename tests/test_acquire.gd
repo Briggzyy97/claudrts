@@ -78,8 +78,33 @@ func test_retaliation_when_attacked() -> void:
 	var m := w.spawn_unit(0, "militia", Vector2i(10, 10))
 	var c := w.spawn_unit(1, "crossbow", Vector2i(10, 14))
 	w.step([Commands.attack(1, [c.id], m.id)])
-	_run(w, 2)
+	# tick 1: (m.id + tick) % 5 != 0, so no staggered acquisition can fire; only retaliation
+	assert_true((m.id + w.tick) % 5 != 0)
+	assert_eq(m.order, "idle")
+	w.step([])
+	assert_eq(m.order, "attack")
 	assert_eq(m.target_id, c.id)
+
+
+func test_dead_last_attacker_ignored() -> void:
+	var w := _w()
+	var m := w.spawn_unit(0, "militia", Vector2i(10, 10))
+	m.last_attacker = 999
+	_run(w, 6)
+	assert_eq(m.order, "idle")
+	assert_eq(m.last_attacker, -1)
+
+
+func test_tower_keeps_in_range_target() -> void:
+	var w := _w()
+	var t := w.spawn_building(0, "watchtower", Vector2i(10, 10))
+	var a := w.spawn_unit(1, "scavenger", Vector2i(15, 10))
+	_run(w, 5)
+	assert_eq(t.target_id, a.id)
+	var b := w.spawn_unit(1, "scavenger", Vector2i(12, 10))  # nearer, but must not steal the target
+	_run(w, 10)
+	assert_eq(t.target_id, a.id)
+	assert_eq(b.hp, 25)
 
 
 func test_watchtower_shoots_units_in_range_only() -> void:

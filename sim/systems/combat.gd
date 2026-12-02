@@ -107,7 +107,7 @@ static func _target_lost(world: World, u: Entity) -> void:
 static func _update_idle_military(world: World, u: Entity) -> void:
 	var a := world.get_entity(u.last_attacker)
 	u.last_attacker = -1
-	if a != null and a.kind == "unit" and valid_target(u, a):
+	if a != null and a.kind == "unit" and valid_target(u, a) and not (a.id == u.ignore_id and world.tick < u.ignore_until):
 		_start_attack(u, a.id)
 		return
 	if (u.id + world.tick) % ACQUIRE_STAGGER == 0:
