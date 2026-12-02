@@ -19,12 +19,13 @@ static func update(world: World) -> void:
 
 
 static func _to_resource(world: World, u: Entity) -> void:
-	if not u.path.is_empty():
-		return
 	var t := _target(world, u)
 	if t == null:
-		_retarget(world, u)
-	elif _adjacent(u, t):
+		_retarget(world, u)  # node vanished: retarget now, even mid-walk
+		return
+	if not u.path.is_empty():
+		return
+	if _adjacent(u, t):
 		u.gather_state = "harvesting"
 		u.timer = 0
 	else:

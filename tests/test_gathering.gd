@@ -139,3 +139,21 @@ func test_two_walled_in_resources_go_idle_without_wandering() -> void:
 	assert_eq(a[1].order, "idle")
 	assert_eq(Fx.to_tile(a[1].pos), Vector2i(9, 6))
 	assert_eq(s2.amount, 300)
+
+
+func test_walker_retargets_on_the_tick_its_node_vanishes() -> void:
+	var w := World.new(GameMap.new(40), 1)
+	w.spawn_building(0, "hub", Vector2i(5, 5))
+	var harvester := w.spawn_unit(0, "scavenger", Vector2i(13, 6))  # lower id: updates first
+	var walker := w.spawn_unit(0, "scavenger", Vector2i(30, 20))
+	var a := w.spawn_resource("scrap_heap", Vector2i(14, 6))
+	var b := w.spawn_resource("scrap_heap", Vector2i(27, 14))
+	a.amount = 1
+	w.step([Commands.gather(0, [harvester.id, walker.id], a.id)])
+	while w.get_entity(a.id) != null and w.tick < 200:
+		assert_eq(walker.target_id, a.id)
+		w.step([])
+	assert_eq(w.get_entity(a.id), null)
+	assert_true(Fx.dist(walker.pos, Fx.tile_center(Vector2i(14, 6))) > 3000, "walker still far from A")
+	assert_eq(walker.target_id, b.id)
+	assert_eq(walker.gather_state, "to_resource")
