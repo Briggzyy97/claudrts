@@ -43,5 +43,37 @@ Exit code is 0 when all tests pass, 1 otherwise. Tests live in `tests/test_*.gd`
 ## Run the game
 
 ```bash
-godot --path .
+godot --path .              # map seed 1
+godot --path . -- --seed=7  # any integer seed; same seed = same map
 ```
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| Left-click | Select one of your units (replaces the selection) |
+| Left-drag | Box-select your units inside the rectangle |
+| Shift + left-click / drag | Add to the current selection |
+| Right-click ground | Move the selected units there |
+| Right-click a resource node | Gather from it (scavengers carry loads back to the hub) |
+| WASD / arrow keys / mouse at screen edge | Pan the camera |
+| Mouse wheel | Zoom in / out |
+
+## Screenshot tool
+
+`tools/screenshot.gd` renders `scenes/game.tscn` for ~30 frames and saves the viewport as a PNG.
+Headless machines need a virtual X server:
+
+```bash
+xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select]
+```
+
+(If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
+
+| Flag | Effect |
+| --- | --- |
+| `--out=<path.png>` | Output file (default `user://screenshot.png`) |
+| `--seed=N` | Map seed, as for the game |
+| `--demo-gather` | Orders player 0's scavengers to the nearest scrap heap and fast-forwards ~40 s of sim before capture |
+| `--demo-select` | Selects player 0's scavengers so the selection rings show |
