@@ -157,3 +157,15 @@ func test_walker_retargets_on_the_tick_its_node_vanishes() -> void:
 	assert_true(Fx.dist(walker.pos, Fx.tile_center(Vector2i(14, 6))) > 3000, "walker still far from A")
 	assert_eq(walker.target_id, b.id)
 	assert_eq(walker.gather_state, "to_resource")
+
+
+func test_switching_resource_type_clears_carry_res() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	var u: Entity = a[1]
+	var food := w.spawn_resource("food_crop", Vector2i(9, 12))
+	u.carry = 5
+	u.carry_res = "scrap"
+	w.step([Commands.gather(0, [u.id], food.id)])
+	assert_eq(u.carry, 0)
+	assert_eq(u.carry_res, "")

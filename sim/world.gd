@@ -164,6 +164,7 @@ func _cmd_gather(cmd: Dictionary, units: Array) -> void:
 		u.timer = 0
 		if u.carry > 0 and u.carry_res != res:
 			u.carry = 0
+			u.carry_res = ""
 		Gathering.start_to_resource(self, u, target)
 
 
