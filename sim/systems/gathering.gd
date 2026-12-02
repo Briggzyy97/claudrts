@@ -37,7 +37,7 @@ static func _harvesting(world: World, u: Entity) -> void:
 	if t == null:
 		_retarget(world, u)
 		return
-	var def: Dictionary = Defs.UNITS[u.type]
+	var def: Dictionary = Defs.unit_def(u.type)
 	u.timer += 1
 	if u.timer < int(def["gather_ticks"]):
 		return
@@ -91,7 +91,7 @@ static func _tile_adjacent(ut: Vector2i, e: Entity) -> bool:
 static func _next_to_dropoff(world: World, u: Entity) -> bool:
 	for id in world.sorted_ids():
 		var b: Entity = world.entities[id]
-		if b.kind == "building" and b.owner == u.owner and Defs.BUILDINGS[b.type].get("dropoff", false):
+		if b.owner == u.owner and world.is_dropoff_for(b, u.carry_res):
 			if _adjacent(u, b):
 				return true
 	return false
@@ -122,7 +122,7 @@ static func path_ready(world: World, u: Entity) -> void:
 static func _path_reaches_dropoff(world: World, u: Entity) -> bool:
 	for id in world.sorted_ids():
 		var b: Entity = world.entities[id]
-		if b.kind == "building" and b.owner == u.owner and Defs.BUILDINGS[b.type].get("dropoff", false):
+		if b.owner == u.owner and world.is_dropoff_for(b, u.carry_res):
 			if _path_reaches(u, b):
 				return true
 	return false
@@ -130,9 +130,16 @@ static func _path_reaches_dropoff(world: World, u: Entity) -> bool:
 
 static func _target(world: World, u: Entity) -> Entity:
 	var t := world.get_entity(u.target_id)
-	if t != null and t.kind == "resource":
+	if t != null and world.is_gatherable_by(t, u):
 		return t
 	return null
+
+
+## Resource a gather target yields.
+static func res_of(t: Entity) -> String:
+	if t.kind == "resource":
+		return Defs.RESOURCE_NODES[t.type]["res"]
+	return "food"
 
 
 static func _go_dropoff(world: World, u: Entity) -> void:
@@ -140,9 +147,7 @@ static func _go_dropoff(world: World, u: Entity) -> void:
 	var best_d := 0
 	for id in world.sorted_ids():
 		var b: Entity = world.entities[id]
-		if b.kind != "building" or b.owner != u.owner:
-			continue
-		if not Defs.BUILDINGS[b.type].get("dropoff", false):
+		if b.owner != u.owner or not world.is_dropoff_for(b, u.carry_res):
 			continue
 		var d := Fx.dist(u.pos, b.pos)
 		if best == null or d < best_d:
@@ -171,15 +176,15 @@ static func _retarget(world: World, u: Entity, exclude: int = -1) -> void:
 	var best_d := 0
 	for id in world.sorted_ids():
 		var r: Entity = world.entities[id]
-		if r.id == exclude or r.kind != "resource" or Defs.RESOURCE_NODES[r.type]["res"] != u.gather_res:
+		if r.id == exclude or not world.is_gatherable_by(r, u) or res_of(r) != u.gather_res:
 			continue
-		var d := Fx.dist(u.pos, Fx.tile_center(r.tile))
+		var d := Fx.dist(u.pos, r.pos)
 		if d > RETARGET_RANGE:
 			continue
 		if best == null or d < best_d:
 			best = r
 			best_d = d
-	var cap: int = Defs.UNITS[u.type]["carry"]
+	var cap: int = int(Defs.unit_def(u.type).get("carry", 10))
 	if best != null:
 		u.target_id = best.id
 		if u.carry >= cap:

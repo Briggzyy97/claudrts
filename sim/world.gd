@@ -38,12 +38,13 @@ func spawn_unit(owner: int, type: String, tile: Vector2i) -> Entity:
 	e.type = type
 	e.tile = tile
 	e.pos = Fx.tile_center(tile)
-	e.hp = Defs.UNITS[type]["hp"]
+	e.hp = int(Defs.unit_def(type).get("hp", 1))
+	e.max_hp = e.hp
 	return _add(e)
 
 
-func spawn_building(owner: int, type: String, top_left: Vector2i) -> Entity:
-	var def: Dictionary = Defs.BUILDINGS[type]
+func spawn_building(owner: int, type: String, top_left: Vector2i, complete: bool = true) -> Entity:
+	var def: Dictionary = Defs.building_def(type)
 	var size: int = def["size"]
 	var e := Entity.new()
 	e.owner = owner
@@ -53,9 +54,27 @@ func spawn_building(owner: int, type: String, top_left: Vector2i) -> Entity:
 	e.footprint = size
 	# centre of footprint in milli-tiles
 	e.pos = Vector2i(top_left.x * Fx.SCALE + size * Fx.SCALE / 2, top_left.y * Fx.SCALE + size * Fx.SCALE / 2)
-	e.hp = def["hp"]
+	e.max_hp = int(def["hp"])
+	e.complete = complete
+	if complete:
+		e.hp = e.max_hp
+		e.amount = int(Defs.stat(def, "food", 0))
+	else:
+		e.hp = 1
 	_set_footprint_blocked(e, true)
 	return _add(e)
+
+
+## Owned, complete building that accepts res.
+func is_dropoff_for(b: Entity, res: String) -> bool:
+	return b.kind == "building" and b.complete and Defs.stat(Defs.building_def(b.type), "dropoff", []).has(res)
+
+
+## Resource node, or a complete farm owned by the unit's owner.
+func is_gatherable_by(t: Entity, u: Entity) -> bool:
+	if t.kind == "resource":
+		return true
+	return t.kind == "building" and t.type == "farm" and t.complete and t.owner == u.owner
 
 
 func spawn_resource(type: String, tile: Vector2i) -> Entity:
@@ -169,11 +188,13 @@ func _cmd_gather(cmd: Dictionary, units: Array) -> void:
 	if typeof(tid) != TYPE_INT:
 		return
 	var target := get_entity(tid)
-	if target == null or target.kind != "resource":
+	if target == null or (target.kind != "resource" and target.type != "farm"):
 		return
-	var res: String = Defs.RESOURCE_NODES[target.type]["res"]
+	var res := Gathering.res_of(target)
 	for id in units:
 		var u: Entity = entities[id]
+		if not is_gatherable_by(target, u):
+			continue
 		u.order = "gather"
 		u.target_id = target.id
 		u.gather_res = res
@@ -202,10 +223,12 @@ func state_hash() -> int:
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
-			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d" % [
+			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d" % [
 				e.id, e.owner, e.kind, e.type, e.pos.x, e.pos.y, e.hp, e.amount,
 				e.order, e.gather_state, e.carry_res, e.carry, e.target_id, e.path.size(),
 				e.timer, e.gather_res, e.tile.x, e.tile.y, 1 if e.path_pending else 0,
+				1 if e.complete else 0, e.progress, ",".join(e.queue), e.train_timer,
+				e.rally.x, e.rally.y, e.cooldown,
 			]
 		)
 	for s in stock:

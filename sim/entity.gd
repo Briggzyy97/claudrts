@@ -11,9 +11,18 @@ var hp: int = 0
 var tile: Vector2i = Vector2i.ZERO  # resource tile / building top-left
 var footprint: int = 1
 var amount: int = 0
+var max_hp: int = 0
+
+# building state
+var complete: bool = true
+var progress: int = 0
+var queue: Array[String] = []
+var train_timer: int = 0
+var rally: Vector2i = Vector2i(-1, -1)
+var cooldown: int = 0
 
 # unit state
-var order: String = "idle"  # "idle" | "move" | "gather"
+var order: String = "idle"  # "idle" | "move" | "gather" | "build" | "attack"
 var path: Array[Vector2i] = []
 var path_pending: bool = false  # queued in World.path_queue, not yet computed
 var path_goal: Vector2i = Vector2i(-1, -1)
