@@ -66,7 +66,7 @@ Headless machines need a virtual X server:
 
 ```bash
 xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
-  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select]
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--cam-height=H]
 ```
 
 (If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
@@ -77,3 +77,5 @@ xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
 | `--seed=N` | Map seed, as for the game |
 | `--demo-gather` | Orders player 0's scavengers to the nearest scrap heap and fast-forwards ~40 s of sim before capture |
 | `--demo-select` | Selects player 0's scavengers so the selection rings show |
+| `--demo-fog` | Builds a test scene for fog/scaffold/health-bar checks: one of each player-0 building, a half-built barracks, damaged units, a scavenger sent out (~20 s fast-forward) leaving explored-but-not-visible ground, and player-1 units/buildings in and out of sight (screenshot tool only) |
+| `--cam-height=H` | Camera height in metres (12–60) for the capture |

@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://view/rts_camera.gd" id="4_cam"]
 [ext_resource type="Script" path="res://view/hud.gd" id="5_hud"]
 [ext_resource type="Script" path="res://view/input/selection_controller.gd" id="6_sel"]
+[ext_resource type="Script" path="res://view/fog_view.gd" id="7_fog"]
+[ext_resource type="Script" path="res://view/health_bars.gd" id="8_bars"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.42, 0.62, 0.82, 1)
@@ -70,6 +72,12 @@ script = ExtResource("2_map")
 
 [node name="EntityView" type="Node3D" parent="."]
 script = ExtResource("3_ent")
+
+[node name="HealthBars" type="Node3D" parent="."]
+script = ExtResource("8_bars")
+
+[node name="FogView" type="Node" parent="."]
+script = ExtResource("7_fog")
 
 [node name="RtsCamera" type="Camera3D" parent="."]
 fov = 50.0

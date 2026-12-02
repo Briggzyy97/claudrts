@@ -7,6 +7,8 @@ var world: World
 
 @onready var map_view: MapView = $MapView
 @onready var entity_view: EntityView = $EntityView
+@onready var health_bars: HealthBars = $HealthBars
+@onready var fog_view: FogView = $FogView
 @onready var camera: RtsCamera = $RtsCamera
 @onready var hud: Hud = $Ui/Hud
 @onready var selection: SelectionController = $Ui/SelectionController
@@ -16,6 +18,7 @@ func _ready() -> void:
 	var seed := 1
 	var demo_gather := false
 	var demo_select := false
+	var demo_fog := false
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -24,11 +27,15 @@ func _ready() -> void:
 			demo_gather = true
 		elif arg == "--demo-select":
 			demo_select = true
+		elif arg == "--demo-fog":
+			demo_fog = true
 		elif arg.begins_with("--out="):
 			screenshot_mode = true
 	world = MatchSetup.create(seed)
 	driver = SimDriver.new(world)
 	map_view.build(world.map)
+	fog_view.build(world, local_player)
+	entity_view.player = local_player
 	camera.map_size = float(world.map.size)
 	var hub := _find_hub(local_player)
 	if hub != null:
@@ -40,8 +47,10 @@ func _ready() -> void:
 		_demo_gather(screenshot_mode)
 	if demo_select:
 		selection._set_selection(_own_scavengers())
-	entity_view.sync(world, driver.alpha())
-	if demo_select:
+	if demo_fog and screenshot_mode:
+		_demo_fog()
+	_sync_view()
+	if demo_select or demo_fog:
 		entity_view.set_selected(selection.selected)
 
 
@@ -79,7 +88,13 @@ func _own_scavengers() -> Array:
 
 func _process(delta: float) -> void:
 	driver.advance(delta)
+	_sync_view()
+
+
+func _sync_view() -> void:
+	fog_view.sync()
 	entity_view.sync(world, driver.alpha())
+	health_bars.sync(world, entity_view)
 
 
 func _find_hub(player: int) -> Entity:
@@ -88,3 +103,108 @@ func _find_hub(player: int) -> Entity:
 		if e.kind == "building" and e.type == "hub" and e.owner == player:
 			return e
 	return null
+
+
+## Screenshot-only scene for checking fog, scaffolds and health bars: one of every
+## player-0 building around the hub, a half-built barracks, own militia/crossbows,
+## a scavenger sent away (leaving explored-but-not-visible ground), ~20 s of sim,
+## then a player-1 barracks + units nearby (visible) and further out (hidden), and
+## some damage so health bars show.
+func _demo_fog() -> void:
+	var hub := _find_hub(local_player)
+	if hub == null:
+		return
+	var c := hub.tile + Vector2i(1, 1)
+	var p := local_player
+	driver.advance(driver.tick_length())  # first step reveals the start area
+	var shelter := _demo_building(p, "shelter", c + Vector2i(-5, -2))
+	_demo_building(p, "farm", c + Vector2i(-5, 2))
+	_demo_building(p, "scrapyard", c + Vector2i(3, -2))
+	_demo_building(p, "fuel_depot", c + Vector2i(3, 2))
+	_demo_building(p, "watchtower", c + Vector2i(1, -4))
+	for i in 3:
+		_demo_building(p, "wall", c + Vector2i(-3 + i, -4))
+	var site := _demo_building(p, "barracks", c + Vector2i(2, 5), false)
+	if site != null:
+		var bt: int = Defs.building_def("barracks")["build_ticks"]
+		site.progress = bt / 2
+		site.hp = site.max_hp / 2
+	var mine: Array = []
+	for i in 2:
+		mine.append(_demo_unit(p, "militia", c + Vector2i(-2 + i, 6)))
+		mine.append(_demo_unit(p, "crossbow", c + Vector2i(-2 + i, 7)))
+	var scavs := _own_scavengers()
+	if not scavs.is_empty():
+		var far := Vector2i(clampi(c.x + 22, 2, world.map.size - 3), clampi(c.y + 18, 2, world.map.size - 3))
+		driver.queue(Commands.move(p, [scavs[0]], far))
+	for i in 420:  # ~20 s: the scavenger walks out, leaving explored ground behind
+		driver.advance(driver.tick_length())
+	# Enemy presence: a barracks and two units in view, two units out of sight.
+	var foe := 1 - p
+	var eb := _demo_building(foe, "barracks", c + Vector2i(-6, 6))
+	if eb != null:
+		eb.hp = eb.max_hp * 45 / 100
+	var em := _demo_unit(foe, "militia", c + Vector2i(-4, 9))
+	_demo_unit(foe, "crossbow", c + Vector2i(-5, 10))
+	var hidden_at := _explored_not_visible(p, c + Vector2i(11, 9))
+	_demo_unit(foe, "militia", hidden_at)
+	_demo_unit(foe, "militia", hidden_at + Vector2i(1, 0))
+	_demo_building(foe, "watchtower", hidden_at + Vector2i(0, 2))
+	# Damage for health bars.
+	if em != null:
+		em.hp = em.max_hp * 40 / 100
+	if shelter != null:
+		shelter.hp = shelter.max_hp * 70 / 100
+	if mine.size() > 1 and mine[1] != null:
+		mine[1].hp = mine[1].max_hp * 25 / 100
+	if scavs.size() > 1:
+		var s: Entity = world.entities[scavs[1]]
+		s.hp = s.max_hp * 60 / 100
+	var pick: Array = []
+	for u in [mine[0], mine[2]]:
+		if u != null:
+			pick.append(u.id)
+	selection._set_selection(pick)
+	camera.look_at_ground(Vector3(c.x + 0.5, 0.0, c.y + 3.0))
+
+
+func _demo_building(owner: int, type: String, near: Vector2i, complete := true) -> Entity:
+	var size: int = Defs.building_def(type)["size"]
+	for r in 8:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var t := near + Vector2i(dx, dy)
+				var gap := 0 if type == "wall" else 1
+				if _area_free(t - Vector2i(gap, gap), size + 2 * gap) and world.can_place(local_player, type, t):
+					return world.spawn_building(owner, type, t, complete)
+	return null
+
+
+func _area_free(top_left: Vector2i, size: int) -> bool:
+	for dy in size:
+		for dx in size:
+			if not world.map.is_passable(top_left + Vector2i(dx, dy)):
+				return false
+	return true
+
+
+func _demo_unit(owner: int, type: String, near: Vector2i) -> Entity:
+	for r in 6:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t := near + Vector2i(dx, dy)
+				if world.map.is_passable(t):
+					return world.spawn_unit(owner, type, t)
+	return null
+
+
+func _explored_not_visible(player: int, near: Vector2i) -> Vector2i:
+	for r in 30:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t := near + Vector2i(dx, dy)
+				if world.is_explored(player, t) and not world.is_visible(player, t) and world.map.is_passable(t):
+					return t
+	return near

@@ -64,10 +64,10 @@ func _tile_ground_color(map: GameMap, t: Vector2i, noise: FastNoiseLite) -> Colo
 func _build_outskirts(map: GameMap) -> MeshInstance3D:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(map.size * 6, map.size * 6)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = COL_GRASS_A.lerp(COL_RUBBLE_GROUND, 0.5).darkened(0.25)
-	mat.roughness = 1.0
-	plane.material = mat
+	plane.material = FogView.lit_material({
+		"albedo_color": COL_GRASS_A.lerp(COL_RUBBLE_GROUND, 0.5).darkened(0.25),
+		"roughness": 1.0,
+	})
 	var mi := MeshInstance3D.new()
 	mi.name = "Outskirts"
 	mi.mesh = plane
@@ -130,11 +130,7 @@ func _build_ground(map: GameMap) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.95
-	mesh.surface_set_material(0, mat)
+	mesh.surface_set_material(0, FogView.lit_material({"use_vertex_color": true, "roughness": 0.95}))
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
 	mi.mesh = mesh
@@ -166,12 +162,12 @@ func _build_water(map: GameMap) -> MultiMeshInstance3D:
 	var tiles := _tiles_of(map, GameMap.WATER)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(WATER_SCALE, WATER_SCALE)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = COL_WATER
-	mat.roughness = 0.08
-	mat.metallic = 0.3
-	mat.metallic_specular = 0.8
-	plane.material = mat
+	plane.material = FogView.lit_material({
+		"albedo_color": COL_WATER,
+		"roughness": 0.08,
+		"metallic": 0.3,
+		"specular": 0.8,
+	})
 	var mmi := _multimesh(plane, tiles.size(), false, "Water")
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in tiles.size():
@@ -184,11 +180,7 @@ func _build_rubble(map: GameMap) -> MultiMeshInstance3D:
 	var tiles := _tiles_of(map, GameMap.RUBBLE)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.9
-	box.material = mat
+	box.material = FogView.lit_material({"use_vertex_color": true, "roughness": 0.9})
 	var mmi := _multimesh(box, tiles.size() * RUBBLE_PER_TILE, true, "Rubble")
 	var k := 0
 	for t in tiles:
@@ -216,11 +208,7 @@ func _build_ruins(map: GameMap) -> MultiMeshInstance3D:
 	var tiles := _tiles_of(map, GameMap.RUIN)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.85
-	box.material = mat
+	box.material = FogView.lit_material({"use_vertex_color": true, "roughness": 0.85})
 	var mmi := _multimesh(box, tiles.size(), true, "Ruins")
 	for i in tiles.size():
 		var t := tiles[i]
