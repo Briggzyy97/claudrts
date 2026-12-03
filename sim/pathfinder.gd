@@ -63,6 +63,16 @@ static func _accepts(map: GameMap, c: Vector2i, region: int) -> bool:
 
 
 static func approach_tile(map: GameMap, target: Vector2i, from: Vector2i, footprint: int = 1) -> Vector2i:
+	var best := ring_tile(map, target, from, footprint)
+	if best.x >= 0:
+		return best
+	return nearest_passable(map, target)
+
+
+## Best passable tile on the one-tile ring around the footprint at `target` (prefers tiles
+## in `from`'s region, then the closest to `from`; ties lower y, then x). (-1, -1) if the
+## ring has no passable tile.
+static func ring_tile(map: GameMap, target: Vector2i, from: Vector2i, footprint: int = 1) -> Vector2i:
 	var x0 := target.x - 1
 	var y0 := target.y - 1
 	var x1 := target.x + footprint
@@ -85,9 +95,7 @@ static func approach_tile(map: GameMap, target: Vector2i, from: Vector2i, footpr
 				best_d = d
 				best = c
 				best_reach = reach
-	if best_d >= 0:
-		return best
-	return nearest_passable(map, target)
+	return best
 
 
 static func find_path(map: GameMap, from: Vector2i, to: Vector2i) -> Array[Vector2i]:

@@ -85,3 +85,56 @@ func test_cancel_head_resets_timer() -> void:
 	w.step([Commands.cancel(0, a[1].id)])
 	assert_eq(a[1].train_timer, 0)
 	assert_eq(w.stock[0].food, 200)
+
+
+## Walls on every tile of the hub's one-tile ring; returns them (ascending tile order).
+func _enclose(w: World, hub: Entity) -> Array:
+	var walls: Array = []
+	for y in range(hub.tile.y - 1, hub.tile.y + hub.footprint + 1):
+		for x in range(hub.tile.x - 1, hub.tile.x + hub.footprint + 1):
+			var t := Vector2i(x, y)
+			if Gathering.tile_adjacent(t, hub) and not (x >= hub.tile.x and x < hub.tile.x + hub.footprint and y >= hub.tile.y and y < hub.tile.y + hub.footprint):
+				walls.append(w.spawn_building(0, "wall", t))
+	return walls
+
+
+func test_enclosed_building_holds_timer_until_ring_opens() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	var hub: Entity = a[1]
+	var walls := _enclose(w, hub)
+	assert_eq(walls.size(), 16)
+	w.step([Commands.train(0, hub.id, "scavenger")])
+	_run(w, 320)
+	assert_eq(_units(w, "scavenger").size(), 0)
+	assert_eq(hub.train_timer, 300)
+	assert_eq(hub.queue.size(), 1)
+	var gap: Entity = walls[0]
+	var gap_tile := gap.tile
+	w.remove_entity(gap.id)
+	w.step([])
+	var s := _units(w, "scavenger")
+	assert_eq(s.size(), 1)
+	assert_eq(s[0].tile, gap_tile)
+	assert_eq(hub.train_timer, 0)
+
+
+func test_held_unit_does_not_spawn_over_pop_cap() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	var hub: Entity = a[1]
+	var walls := _enclose(w, hub)
+	for i in 4:
+		w.spawn_unit(0, "scavenger", Vector2i(20, 20 + i))
+	w.step([Commands.train(0, hub.id, "scavenger")])
+	_run(w, 320)
+	assert_eq(hub.train_timer, 300)
+	var extra := w.spawn_unit(0, "scavenger", Vector2i(25, 25))  # pop now 5/5
+	w.remove_entity(walls[0].id)
+	_run(w, 5)
+	assert_eq(_units(w, "scavenger").size(), 5)
+	assert_eq(hub.train_timer, 300)
+	w.kill(extra)
+	w.step([])
+	assert_eq(_units(w, "scavenger").size(), 5)
+	assert_eq(hub.train_timer, 0)

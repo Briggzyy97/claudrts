@@ -14,9 +14,12 @@ static func update(world: World) -> void:
 			b.train_timer = 0
 			continue
 		var total: int = udef["train_ticks"]
+		# Population is checked every tick: training pauses mid-way while the player is at
+		# the cap, and a finished unit held at train_ticks (no free ring tile) also waits
+		# here, so it never spawns over the cap when the ring opens.
+		if Economy.pop_used(world, b.owner) >= Economy.pop_cap(world, b.owner):
+			continue
 		if b.train_timer < total:
-			if Economy.pop_used(world, b.owner) >= Economy.pop_cap(world, b.owner):
-				continue
 			b.train_timer += 1
 		if b.train_timer >= total:
 			_spawn(world, b)
@@ -27,8 +30,8 @@ static func _spawn(world: World, b: Entity) -> void:
 	var target := b.rally
 	if target.x < 0:
 		target = b.tile + Vector2i(b.footprint / 2, b.footprint)
-	var tile := Pathfinder.approach_tile(map, b.tile, target, b.footprint)
-	if not map.is_passable(tile):
+	var tile := Pathfinder.ring_tile(map, b.tile, target, b.footprint)
+	if tile.x < 0:
 		return  # no free ring tile: hold at train_ticks and retry
 	var u := world.spawn_unit(b.owner, b.queue[0], tile)
 	b.queue.remove_at(0)
