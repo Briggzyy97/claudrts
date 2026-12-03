@@ -98,3 +98,53 @@ func test_leftover_carries_across_waypoints() -> void:
 	Movement.update(w)
 
 	assert_eq(u.pos, Vector2i(1540, 500))
+
+
+func _in_rect(t: Vector2i, top_left: Vector2i, size: int) -> bool:
+	return t.x >= top_left.x and t.x < top_left.x + size and t.y >= top_left.y and t.y < top_left.y + size
+
+
+func test_building_placed_on_route_is_walked_around() -> void:
+	var w := _w()
+	var u := w.spawn_unit(0, "scavenger", Vector2i(2, 10))
+	w.step([Commands.move(0, [u.id], Vector2i(28, 10))])
+	_run(w, 60)  # ~3.6 tiles along, path already planned straight through x=14..16
+	var top_left := Vector2i(14, 9)
+	w.spawn_building(0, "barracks", top_left)
+	var inside := 0
+	for i in 600:
+		w.step([])
+		if _in_rect(Fx.to_tile(u.pos), top_left, 3):
+			inside += 1
+	assert_eq(inside, 0)
+	assert_eq(u.tile, Vector2i(28, 10))
+	assert_eq(u.order, "idle")
+
+
+func test_unit_inside_new_footprint_is_nudged_out_and_arrives() -> void:
+	var w := _w()
+	var u := w.spawn_unit(0, "scavenger", Vector2i(2, 10))
+	w.step([Commands.move(0, [u.id], Vector2i(28, 10))])
+	_run(w, 100)  # around x = 8
+	var top_left := Fx.to_tile(u.pos) - Vector2i(1, 1)
+	w.spawn_building(0, "barracks", top_left)
+	w.step([])
+	assert_true(w.map.is_passable(Fx.to_tile(u.pos)))
+	var inside := 0
+	for i in 600:
+		w.step([])
+		if _in_rect(Fx.to_tile(u.pos), top_left, 3):
+			inside += 1
+	assert_eq(inside, 0)
+	assert_eq(u.tile, Vector2i(28, 10))
+	assert_eq(u.order, "idle")
+
+
+func test_idle_unit_inside_new_footprint_is_nudged_out() -> void:
+	var w := _w()
+	var u := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	w.spawn_building(0, "wall", Vector2i(10, 10))
+	w.step([])
+	assert_eq(u.tile, Vector2i(10, 9))  # nearest passable: lower y first
+	assert_eq(u.pos, Fx.tile_center(Vector2i(10, 9)))
+	assert_eq(u.order, "idle")

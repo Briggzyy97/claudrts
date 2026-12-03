@@ -7,9 +7,16 @@ static func update(world: World) -> void:
 		var u: Entity = world.entities[id]
 		if u.kind != "unit":
 			continue
+		if not world.map.is_passable(Fx.to_tile(u.pos)):
+			_nudge_out(world, u)
 		if not u.path.is_empty():
 			var budget: int = Defs.UNITS[u.type]["speed"]
 			while budget > 0 and not u.path.is_empty():
+				if not _can_enter(world.map, Fx.to_tile(u.pos), u.path[0]):
+					# A building appeared on the route after it was planned: never step
+					# into it; ask for a fresh path to the same goal.
+					plan_path(world, u, u.path_goal)
+					break
 				var target := Fx.tile_center(u.path[0])
 				var d := Fx.dist(u.pos, target)
 				if d <= budget:
@@ -22,6 +29,28 @@ static func update(world: World) -> void:
 			u.tile = Fx.to_tile(u.pos)
 		if u.order == "move" and arrived(u):
 			u.order = "idle"
+
+
+## Whether a unit standing on `from` may walk to the adjacent waypoint `to`: `to` passable
+## and, for a diagonal step, no corner cutting (same rule as the pathfinder).
+static func _can_enter(map: GameMap, from: Vector2i, to: Vector2i) -> bool:
+	if not map.is_passable(to):
+		return false
+	if from.x != to.x and from.y != to.y:
+		return map.is_passable(Vector2i(to.x, from.y)) and map.is_passable(Vector2i(from.x, to.y))
+	return true
+
+
+## The unit stands on a tile that became impassable (a building was placed on it): move it to
+## the centre of the nearest passable tile and, if it was walking, re-plan to its goal.
+static func _nudge_out(world: World, u: Entity) -> void:
+	var t := Pathfinder.nearest_passable(world.map, Fx.to_tile(u.pos))
+	if not world.map.is_passable(t):
+		return
+	u.pos = Fx.tile_center(t)
+	u.tile = t
+	if not u.path.is_empty():
+		plan_path(world, u, u.path_goal)
 
 
 ## True when the unit has no path left to walk and none waiting to be computed.
