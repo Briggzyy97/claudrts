@@ -147,3 +147,32 @@ func test_unreachable_target_goes_idle_without_replanning() -> void:
 	_run(w, 60)
 	assert_eq(m.order, "idle")
 	assert_eq(m.path_pending, false)
+
+
+## The leash (sight * 1500) applies to auto-acquired targets only: a player's attack order
+## keeps chasing however far the target gets.
+func test_player_commanded_attack_is_not_leashed() -> void:
+	var w := _w()
+	var m := w.spawn_unit(0, "militia", Vector2i(10, 10))
+	var e := w.spawn_unit(1, "scavenger", Vector2i(14, 10))
+	w.step([Commands.attack(0, [m.id], e.id)])
+	_run(w, 5)
+	e.pos = Fx.tile_center(Vector2i(50, 10))
+	e.tile = Vector2i(50, 10)
+	_run(w, 100)
+	assert_eq(m.order, "attack")
+	assert_eq(m.target_id, e.id)
+	assert_true(m.tile.x > 14, "chaser at %s" % m.tile)
+	assert_true(Combat.dist_to(m, e) > int(Defs.UNITS["militia"]["sight"]) * 1500)
+
+
+func test_player_commanded_attack_on_far_building_is_not_leashed() -> void:
+	var w := _w()
+	var m := w.spawn_unit(0, "militia", Vector2i(2, 2))
+	var b := w.spawn_building(1, "barracks", Vector2i(50, 50))
+	w.step([Commands.attack(0, [m.id], b.id)])
+	_run(w, 100)
+	assert_eq(m.order, "attack")
+	assert_true(Combat.dist_to(m, b) > int(Defs.UNITS["militia"]["sight"]) * 1500)
+	_run(w, 1400)
+	assert_true(b.hp < 1200, "barracks hp %d" % b.hp)
