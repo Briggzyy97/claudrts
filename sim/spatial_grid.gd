@@ -11,7 +11,7 @@ var _max_half: int = 0
 
 ## Clears and re-inserts every unit and building by centre, in ascending id order.
 func rebuild(world: World) -> void:
-	var cells := ceili(float(world.map.size) / 4.0)
+	var cells := (world.map.size + 3) / 4
 	if cells != _cells:
 		_cells = cells
 		_buckets = []
