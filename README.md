@@ -61,6 +61,11 @@ at your hub, once. Build a barracks, train militia / crossbows, and defend. The 
 positive integer; anything else is ignored. Unlike the `--demo-*` flags this works in a normal
 game window.
 
+The raid is a debug aid, not part of the simulation: its militia are spawned directly into the
+world by the view, bypassing `World.step` and the command stream, so a game that used `--raid`
+is not replay-safe (replaying its commands will not reproduce the raiders). Future AI must act
+through commands or a sim-side hook.
+
 ### Controls
 
 | Input | Action |

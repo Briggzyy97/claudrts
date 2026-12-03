@@ -123,6 +123,10 @@ func _process(delta: float) -> void:
 
 ## --raid=SECONDS: once sim time first reaches SECONDS, player 1 sends six militia
 ## at player 0's hub (something to fight before the AI exists). Applied once.
+## NOT replay-safe: the militia are spawned straight into the World from the view,
+## bypassing World.step and the command stream, so a replay of the recorded commands
+## will not reproduce them. Debug aid only; a real AI must act through commands (or a
+## sim-side hook inside World.step).
 func _apply_raid() -> void:
 	if _raid_tick < 0 or world.tick < _raid_tick:
 		return
