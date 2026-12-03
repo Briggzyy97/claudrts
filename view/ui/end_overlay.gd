@@ -1,6 +1,7 @@
 class_name EndOverlay
 extends Control
-## Full-screen "Victory" / "Defeat" card shown once world.winner != -1.
+## Full-screen "Victory" / "Defeat" card shown once world.winner != -1, or "Draw" when
+## every player is defeated.
 
 var world: World
 var player := 0
@@ -57,10 +58,23 @@ func _ready() -> void:
 	col.add_child(again)
 
 
+## "Victory" / "Defeat" once someone has won, "Draw" when every player fell at once, else "".
+static func result_for(w: World, p: int) -> String:
+	if w.winner != -1:
+		return "Victory" if w.winner == p else "Defeat"
+	if w.is_draw():
+		return "Draw"
+	return ""
+
+
 func _process(_delta: float) -> void:
-	if world == null or _shown or world.winner == -1:
+	if world == null or _shown:
 		return
-	show_result(world.winner == player)
+	var r := result_for(world, player)
+	if r == "Draw":
+		show_draw()
+	elif r != "":
+		show_result(r == "Victory")
 
 
 func show_result(won: bool) -> void:
@@ -69,6 +83,14 @@ func show_result(won: bool) -> void:
 	_title.text = "Victory" if won else "Defeat"
 	_title.add_theme_color_override("font_color", UiStyle.ACCENT if won else UiStyle.BAD)
 	_sub.text = "Every enemy building has fallen." if won else "All your buildings were destroyed."
+
+
+func show_draw() -> void:
+	_shown = true
+	visible = true
+	_title.text = "Draw"
+	_title.add_theme_color_override("font_color", UiStyle.TEXT)
+	_sub.text = "Every side lost its last building at the same moment."
 
 
 func _play_again() -> void:

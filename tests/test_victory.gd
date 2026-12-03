@@ -100,3 +100,28 @@ func test_winner_is_sticky() -> void:
 	w.damage(h0, 5000, -1)
 	w.step([])
 	assert_eq(w.winner, 0)
+
+
+func test_is_draw_only_when_every_player_defeated() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	var h0 := w.spawn_building(0, "hub", Vector2i(1, 1))
+	var h1 := w.spawn_building(1, "hub", Vector2i(30, 30))
+	w.step([])
+	assert_false(w.is_draw())
+	assert_eq(EndOverlay.result_for(w, 0), "")
+	w.damage(h0, 5000, -1)
+	w.damage(h1, 5000, -1)
+	w.step([])
+	assert_true(w.is_draw())
+	assert_eq(EndOverlay.result_for(w, 0), "Draw")
+
+
+func test_win_is_not_a_draw() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	w.spawn_building(0, "hub", Vector2i(1, 1))
+	var h1 := w.spawn_building(1, "hub", Vector2i(30, 30))
+	w.damage(h1, 5000, -1)
+	w.step([])
+	assert_false(w.is_draw())
+	assert_eq(EndOverlay.result_for(w, 0), "Victory")
+	assert_eq(EndOverlay.result_for(w, 1), "Defeat")

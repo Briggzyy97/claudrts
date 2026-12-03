@@ -221,6 +221,16 @@ func step(commands: Array) -> void:
 	tick += 1
 
 
+## True when every player has been defeated (they all fell in the same tick, so nobody won).
+func is_draw() -> bool:
+	if defeated.is_empty():
+		return false
+	for d in defeated:
+		if not d:
+			return false
+	return true
+
+
 ## A player with no buildings (foundations count) is defeated for good. Exactly one
 ## survivor wins; if everyone falls in the same tick it is a draw (winner stays -1); once set, winner never changes.
 func _check_victory() -> void:
