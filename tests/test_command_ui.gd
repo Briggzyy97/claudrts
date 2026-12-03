@@ -141,6 +141,24 @@ func test_control_groups_assign_copies_and_unknown_group_is_empty() -> void:
 	assert_eq(g.recall(4, w), [1])
 
 
+func test_ctrl_assign_with_empty_selection_keeps_group() -> void:
+	var w := _w()
+	var g := ControlGroups.new()
+	g.assign(2, [2, 3])
+	g.assign(2, [])
+	assert_eq(g.recall(2, w), [2, 3])
+
+
+func test_recalling_empty_or_dead_group_keeps_selection() -> void:
+	var w := _w()
+	var g := ControlGroups.new()
+	g.assign(1, [3])
+	assert_eq(g.selection_after_recall(1, w, [2]), [3])
+	w.remove_entity(3)
+	assert_eq(g.selection_after_recall(1, w, [2]), [2], "fully dead group is a no-op")
+	assert_eq(g.selection_after_recall(7, w, [2]), [2], "never-assigned group is a no-op")
+
+
 func test_placement_top_left_centres_footprint() -> void:
 	assert_eq(Placement.top_left_for(Vector2i(10, 10), 3), Vector2i(9, 9))
 	assert_eq(Placement.top_left_for(Vector2i(10, 10), 2), Vector2i(10, 10))

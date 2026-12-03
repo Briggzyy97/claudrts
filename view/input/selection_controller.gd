@@ -94,7 +94,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if k.ctrl_pressed or k.meta_pressed:
 			groups.assign(n, selected)
 		else:
-			_set_selection(groups.recall(n, game.world))
+			var ids := groups.selection_after_recall(n, game.world, selected)
+			if ids != selected:
+				_set_selection(ids)
 		get_viewport().set_input_as_handled()
 		return
 	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
