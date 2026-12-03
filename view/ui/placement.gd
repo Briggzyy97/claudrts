@@ -60,9 +60,13 @@ func active() -> bool:
 	return type != ""
 
 
+## Enters placement mode. The ghost stays hidden (and invalid) until the first update_at
+## gives it a real cursor tile, so it never flashes at a stale spot or reports a stale
+## validity from the previous placement.
 func begin(building: String) -> void:
 	type = building
-	visible = true
+	valid = false
+	visible = false
 
 
 func cancel() -> void:
@@ -86,3 +90,4 @@ func update_at(world: World, player: int, cursor: Vector2i) -> void:
 	_box.position = centre + Vector3(0.0, h * 0.5, 0.0)
 	_base.scale = Vector3(size, 1.0, size)
 	_base.position = centre + Vector3(0.0, 0.04, 0.0)
+	visible = true
