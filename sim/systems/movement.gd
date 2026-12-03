@@ -67,6 +67,15 @@ static func plan_path(world: World, unit: Entity, goal: Vector2i) -> void:
 		world.path_queue.append(unit.id)
 
 
+## Like plan_path, but the unit keeps walking its current path while the request waits in
+## the queue; service_paths replaces the path once the new one is computed.
+static func replan_path(world: World, unit: Entity, goal: Vector2i) -> void:
+	unit.path_goal = goal
+	if not unit.path_pending:
+		unit.path_pending = true
+		world.path_queue.append(unit.id)
+
+
 ## Computes up to Defs.PATH_BUDGET queued paths (FIFO). Entries for removed units or
 ## units no longer pending are dropped without using budget.
 static func service_paths(world: World) -> void:

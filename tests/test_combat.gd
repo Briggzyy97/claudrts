@@ -106,3 +106,52 @@ func test_foundation_destroyed_builders_idle() -> void:
 	assert_eq(u.order, "idle")
 	assert_true(w.map.is_passable(Vector2i(8, 2)))
 	assert_eq(w.stock[0].scrap, 170)
+
+
+## 80 militia ordered onto a building ~60 tiles away keep walking at (nearly) full speed:
+## chasing a static building does not re-plan, and re-plans never halt a walking unit.
+func test_mass_attack_on_far_building_keeps_speed_and_path_queue_small() -> void:
+	var w := World.new(GameMap.new(128), 2)
+	var hub := w.spawn_building(1, "hub", Vector2i(75, 8))
+	var ids := []
+	for i in 80:
+		ids.append(w.spawn_unit(0, "militia", Vector2i(2 + 2 * (i % 10), 2 + 2 * (i / 10))).id)
+	w.step([Commands.attack(0, ids, hub.id)])
+	var start := {}
+	for id in ids:
+		start[id] = w.get_entity(id).pos
+	var walked := 0
+	var max_queue := 0
+	for t in 400:
+		w.step([])
+		if t >= 10:
+			max_queue = maxi(max_queue, w.path_queue.size())
+		for id in ids:
+			var u := w.get_entity(id)
+			walked += Fx.dist(u.prev_pos, u.pos)
+	var disp := 0
+	for id in ids:
+		disp += Fx.dist(start[id], w.get_entity(id).pos)
+	var nominal: int = 80 * 400 * int(Defs.UNITS["militia"]["speed"])
+	print("mass attack: walked %d%% displacement %d%% of nominal, max path queue %d" % [walked * 100 / nominal, disp * 100 / nominal, max_queue])
+	assert_true(walked * 100 >= nominal * 90, "walked %d of nominal %d" % [walked, nominal])
+	assert_true(max_queue <= 2 * Defs.PATH_BUDGET, "max path queue %d" % max_queue)
+
+
+## Chasing a moving unit re-plans as the target drifts, without ever halting the chaser.
+func test_chase_of_moving_unit_replans_without_halting() -> void:
+	var w := _w()
+	var m := w.spawn_unit(0, "militia", Vector2i(2, 2))
+	var s := w.spawn_unit(1, "scavenger", Vector2i(12, 2))
+	w.step([Commands.attack(0, [m.id], s.id), Commands.move(1, [s.id], Vector2i(30, 30))])
+	w.step([])
+	var halted := 0
+	var goals := {}
+	for i in 300:
+		w.step([])
+		if m.pos == m.prev_pos:
+			halted += 1
+		goals[m.path_goal] = true
+	assert_eq(halted, 0)
+	assert_true(goals.size() >= 3, "re-planned %d times" % goals.size())
+	assert_eq(m.order, "attack")

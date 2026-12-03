@@ -1,8 +1,11 @@
 class_name Combat
 extends RefCounted
 
-## Ticks between chase re-plans for one attacker (unless it has arrived and is still out of range).
+## Minimum ticks between chase re-plans for one attacker walking after a moving unit.
 const REPATH_INTERVAL := 10
+## A unit target must have moved more than this many tiles (Chebyshev) from the chase goal
+## before a walking attacker re-plans.
+const REPATH_DRIFT := 2
 ## Ticks a military unit ignores a target it found unreachable.
 const IGNORE_TICKS := 100
 const ACQUIRE_STAGGER := 5
@@ -66,8 +69,13 @@ static func _update_attacker(world: World, u: Entity) -> void:
 			_give_up(world, u, t, true)
 			return
 		_chase(world, u, t)
-	elif world.tick >= u.repath_at:
+	elif t.kind == "unit" and world.tick >= u.repath_at and _cheb(t.tile, u.path_goal) > REPATH_DRIFT:
+		# Buildings never move: a walking attacker keeps its path until it arrives.
 		_chase(world, u, t)
+
+
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
 static func _is_military(u: Entity) -> bool:
@@ -92,7 +100,7 @@ static func _chase(world: World, u: Entity, t: Entity) -> void:
 	var goal := t.tile
 	if t.kind == "building":
 		goal = Pathfinder.approach_tile(world.map, t.tile, Fx.to_tile(u.pos), t.footprint)
-	Movement.plan_path(world, u, goal)
+	Movement.replan_path(world, u, goal)  # keeps walking the old path while queued
 	u.repath_at = world.tick + REPATH_INTERVAL
 	u.chase_tile = u.tile
 
