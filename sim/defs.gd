@@ -34,6 +34,9 @@ const UNITS := {
 const GUARD_RADIUS := 7  # guards engage player units within 7 tiles of the enclave centre
 const GUARD_LEASH := 9  # guards never chase beyond 9 tiles from the centre; then walk home
 const GUARD_MAX := 5
+const RAIL_COOLDOWN := 1200
+const RAIL_MAX_UNITS := 10
+const RAIL_RANGE := 3  # units within 3 tiles (Chebyshev, footprint) of a station can board
 const ENCLAVE_TYPES := ["rail_clan", "signal_keepers", "dam_wardens", "bone_riders", "foundry_children"]
 const BUILDINGS := {
 	"hub": {"hp": 2000, "size": 3, "armor": 1, "cost": {"scrap": 300, "fuel": 100}, "build_ticks": 1200, "pop": 5,

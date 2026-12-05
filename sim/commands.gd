@@ -40,3 +40,7 @@ static func rally(player: int, building_id: int, tile: Vector2i) -> Dictionary:
 
 static func attack(player: int, unit_ids: Array, target_id: int) -> Dictionary:
 	return {"type": "attack", "player": player, "units": unit_ids, "target": target_id}
+
+
+static func rail(player: int, unit_ids: Array, station_id: int) -> Dictionary:
+	return {"type": "rail", "player": player, "units": unit_ids, "station": station_id}

@@ -20,6 +20,8 @@ var defeated: Array[bool] = []
 var researched: Array = []
 # Per player: trait research id -> true once paid for (stays when the trait is suspended).
 var trait_paid: Array = []
+# Per player: first tick at which the Rail Clan transfer may be used again.
+var rail_ready_at: Array = []
 # Per-player cache of effect dicts in sorted-research-id order; rebuilt when the
 # player's researched count changes (research is never removed).
 var _fx_cache: Array = []
@@ -39,6 +41,7 @@ func _init(p_map: GameMap, players: int) -> void:
 		defeated.append(false)
 		researched.append({})
 		trait_paid.append({})
+		rail_ready_at.append(0)
 		_fx_cache.append([])
 		_fx_version.append(0)
 		_fx_built.append(-1)
@@ -335,6 +338,11 @@ func _apply_command(cmd: Dictionary) -> void:
 		"research":
 			_cmd_research(player, cmd)
 			return
+		"rail":
+			var raw_rail = cmd.get("units", [])
+			if typeof(raw_rail) == TYPE_ARRAY:
+				_cmd_rail(player, cmd, owned_units(player, raw_rail))
+			return
 	var raw_units = cmd.get("units", [])
 	if typeof(raw_units) != TYPE_ARRAY:
 		return
@@ -415,6 +423,80 @@ func _cmd_rally(player: int, cmd: Dictionary) -> void:
 	if Defs.building_def(b.type).get("trains", []).is_empty():
 		return
 	b.rally = Vector2i(clampi(raw.x, 0, map.size - 1), clampi(raw.y, 0, map.size - 1))
+
+
+## Rail Clan transfer: own units near another own station jump to free ring tiles of `station`.
+func _cmd_rail(player: int, cmd: Dictionary, units: Array) -> void:
+	if not has_research(player, "trait_rail_clan") or tick < rail_ready_at[player]:
+		return
+	var dest := owned_building(player, cmd.get("station", null))
+	if dest == null or not _is_rail_station(dest):
+		return
+	var stations: Array = []
+	for id in sorted_ids():
+		var b: Entity = entities[id]
+		if b.id != dest.id and b.kind == "building" and b.owner == player and _is_rail_station(b):
+			stations.append(b)
+	units.sort()
+	var boarding: Array = []
+	for id in units:
+		var u: Entity = entities[id]
+		for st in stations:
+			if _chebyshev_to_footprint(u.tile, st) <= Defs.RAIL_RANGE:
+				boarding.append(id)
+				break
+		if boarding.size() >= Defs.RAIL_MAX_UNITS:
+			break
+	if boarding.is_empty():
+		return
+	var free := _free_ring_tiles(dest)
+	var moved := 0
+	for id in boarding:
+		if moved >= free.size():
+			break
+		var u: Entity = entities[id]
+		var t: Vector2i = free[moved]
+		moved += 1
+		Gathering.go_idle(u)
+		u.pos = Fx.tile_center(t)
+		u.prev_pos = u.pos
+		u.tile = t
+	if moved > 0:
+		rail_ready_at[player] = tick + Defs.RAIL_COOLDOWN
+
+
+func _is_rail_station(b: Entity) -> bool:
+	if b.kind != "building" or not b.complete:
+		return false
+	return b.type == "hub" or bool(Defs.building_def(b.type).get("enclave", false))
+
+
+func _chebyshev_to_footprint(t: Vector2i, b: Entity) -> int:
+	var dx := maxi(maxi(b.tile.x - t.x, t.x - (b.tile.x + b.footprint - 1)), 0)
+	var dy := maxi(maxi(b.tile.y - t.y, t.y - (b.tile.y + b.footprint - 1)), 0)
+	return maxi(dx, dy)
+
+
+## Passable, unit-free tiles of the one-tile ring around a building, ordered y then x.
+func _free_ring_tiles(b: Entity) -> Array:
+	var occupied := {}
+	for id in sorted_ids():
+		var e: Entity = entities[id]
+		if e.kind == "unit":
+			occupied[e.tile] = true
+	var out: Array = []
+	var x0 := b.tile.x - 1
+	var y0 := b.tile.y - 1
+	var x1 := b.tile.x + b.footprint
+	var y1 := b.tile.y + b.footprint
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			if x != x0 and x != x1 and y != y0 and y != y1:
+				continue
+			var c := Vector2i(x, y)
+			if map.in_bounds(c) and map.is_passable(c) and not occupied.has(c):
+				out.append(c)
+	return out
 
 
 func _cmd_move(cmd: Dictionary, units: Array) -> void:
@@ -561,6 +643,8 @@ func state_hash() -> int:
 		var tids: Array = trait_paid[p].keys()
 		tids.sort()
 		parts.append("t%d:%s" % [p, ",".join(tids)])
+	if rail_ready_at.any(func(v): return v != 0):  # omitted until a rail was used
+		parts.append("rail:" + ",".join(rail_ready_at.map(func(v): return str(v))))
 	for s in stock:
 		var sp: PackedStringArray = PackedStringArray()
 		for r in Defs.RESOURCES:
