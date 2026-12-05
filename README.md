@@ -132,12 +132,53 @@ see to inspect it: the panel shows its owner, its trait and what the trait does,
 ("Guarded (N)", "Capturing · NN%", "Owned", "Trait active", "Trait suspended"). Enclaves you don't own
 are read-only (empty command card); enclaves can't be attacked, but right-clicking a guard attacks it.
 
-Kill the guards, then keep units within 3 tiles for 20 s to capture: a bar in the capturing player's
+**What they are.** Enclaves are neutral, invulnerable 3x3 settlements of five factions: Rail Clan,
+Signal Keepers, Dam Wardens, Bone Riders and Foundry Children. Owning one gives you its trait (a
+one-off research) and lets you drop off resources there. They never count as buildings for defeat or
+victory.
+
+**Placement.** The map has 3 mirrored pairs (6 enclaves): a home pair next to the two starting areas and
+two contested pairs (A and B) between them; each enclave is the point mirror of its partner. The
+faction types are drawn per match from the seed (no repeats), so the two sides always get the same
+offer.
+
+**Guards.** Each neutral enclave starts with 5 guards (3 Wardens, 2 Sentinels). They attack player units
+that come within 7 tiles of the enclave centre, never chase beyond a leash of 9 tiles (then walk home)
+and fight back if hit. While the enclave stays neutral a new guard (alternating Warden / Sentinel)
+respawns every 60 s up to 5. A captured enclave no longer respawns guards.
+
+**Capture.** Clear all its guards, then keep units within 3 tiles of the enclave for 20 s
+uncontested. If several players stand there progress pauses; with nobody present it decays; if the
+owner has a unit present the enclave is defended and others make no progress. When ownership changes the
+enclave's production and research queues are cleared without refund.
+
+In the view, a bar fills above the enclave while capturing: a bar in the capturing player's
 colour fills above the enclave. An owned enclave's card offers its trait research; Bone Riders and
 Foundry Children also train their unit (Bone Rider, War Rig), greyed out with "Requires <trait>" until
 the trait is researched. With Rail Link active the top bar shows "Rail ready" / "Rail N s": select units
 standing within 3 tiles of one of your stations (Hub or owned enclave) and right-click another station
 to send up to 10 of them there.
+
+| Trait (enclave) | Cost | Time | Effect |
+| --- | --- | --- | --- |
+| Rail Link (Rail Clan) | 200 scrap, 100 fuel, 50 tech | 45 s | Unlocks rail travel between your stations |
+| Signal Network (Signal Keepers) | 150 scrap, 50 tech | 30 s | Your enclaves see +10 tiles further |
+| Irrigation Works (Dam Wardens) | 150 scrap, 50 fuel, 50 tech | 35 s | Workers harvest farms 40% faster (farm harvest time x0.6) |
+| Beast Taming (Bone Riders) | 150 food, 100 fuel, 50 tech | 40 s | Your Bone Riders enclave can train Bone Riders |
+| War Foundry (Foundry Children) | 200 scrap, 150 fuel, 75 tech | 50 s | Your Foundry enclave can train War Rigs |
+
+Each trait is researched at an owned enclave of its type and can be bought only once per player.
+A trait is active while you own at least one enclave of its type; if you lose the last one it is
+suspended (units already trained stay, but you cannot train that unit or rail, and queued trait units
+are refunded), and it comes back for free when you own such an enclave again.
+
+- **Bone Rider** (Bone Riders enclave, 80 food, 40 fuel, 28 s, 1 pop): 90 hp, fast (speed 90), attack 7,
+  range 1.5, armor 1.
+- **War Rig** (Foundry enclave, 150 scrap, 100 fuel, 25 tech, 45 s, 1 pop): 260 hp, slow (speed 36),
+  attack 6 (+24 against buildings), range 1.5, armor 4.
+- **Rail Link usage:** select up to 10 units standing within 3 tiles of one of your stations (Hub or
+  owned enclave) and right-click another of your stations (complete Hub or owned enclave); they appear
+  on free tiles around it, idle. Shared cooldown of 60 s per player (shown in the top bar).
 
 ### Winning
 

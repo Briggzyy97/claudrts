@@ -64,3 +64,37 @@ func test_replay_completes_salvage_tools() -> void:
 	for t in 3000:
 		w.step(sched.get(t, []))
 	assert_true(w.researched[0].has("salvage_tools"))
+
+
+func _is_enclave(e: Entity) -> bool:
+	return e.kind == "building" and Defs.BUILDINGS[e.type].get("enclave", false)
+
+
+func test_replay_world_has_enclaves_and_guards_at_tick_0() -> void:
+	var w := MatchSetup.create(21)
+	var enclaves := 0
+	var guards := 0
+	for id in w.sorted_ids():
+		var e: Entity = w.get_entity(id)
+		if _is_enclave(e):
+			enclaves += 1
+		elif e.kind == "unit" and e.owner == -1 and e.home_id != -1:
+			guards += 1
+	assert_eq(enclaves, 6)
+	assert_eq(guards, 30)
+
+
+## The scripted economy never captures an enclave, and no living guard strays past its leash.
+func test_replay_guards_stay_leashed_and_enclaves_neutral() -> void:
+	var w := MatchSetup.create(21)
+	var sched := Replay.sample_schedule(w)
+	for t in 3000:
+		w.step(sched.get(t, []))
+	for id in w.sorted_ids():
+		var e: Entity = w.get_entity(id)
+		if _is_enclave(e):
+			assert_eq(e.owner, -1)
+		elif e.kind == "unit" and e.owner == -1 and e.home_id != -1:
+			var home: Entity = w.get_entity(e.home_id)
+			assert_true(home != null)
+			assert_true(Fx.dist(e.pos, home.pos) <= Defs.GUARD_LEASH * Fx.SCALE)
