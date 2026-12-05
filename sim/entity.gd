@@ -40,3 +40,7 @@ var ignore_until: int = 0
 var auto_target: bool = false  # current attack target was auto-acquired (leash applies)
 var home_id: int = -1  # guards: id of the enclave they defend (-1 = not a guard)
 var home_tile: Vector2i = Vector2i(-1, -1)  # guards: tile they return to
+var capture_player: int = -1  # enclaves: player currently capturing (-1 = none)
+var capture_progress: int = 0  # enclaves: 0..CAPTURE_TICKS
+var guard_timer: int = 0  # enclaves: ticks toward the next guard respawn
+var guard_spawns: int = 0  # enclaves: guards respawned so far (alternates warden/sentinel)

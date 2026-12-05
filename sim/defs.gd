@@ -103,3 +103,6 @@ static func building_def(type: String) -> Dictionary:
 ## Missing keys: pop 0, dropoff [], trains [], attack 0 (callers pass the default).
 static func stat(def: Dictionary, key: String, default: Variant) -> Variant:
 	return def.get(key, default)
+const CAPTURE_TICKS := 400  # 20 s of uncontested presence
+const CAPTURE_RADIUS := 3  # Chebyshev tiles from the footprint
+const GUARD_RESPAWN_TICKS := 1200  # one guard per 60 s while neutral and below GUARD_MAX
