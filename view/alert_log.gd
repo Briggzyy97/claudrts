@@ -9,7 +9,7 @@ const WINDOW := 200  # ticks (10 s at 20 Hz)
 var latest: Dictionary = {}  # last raised alert, {} until one exists
 var _hp: Dictionary = {}  # id -> hp of the player's own entities
 var _recent: Array = []  # alerts raised within WINDOW
-var _last: Dictionary = {}  # id -> {tile, kind, damaged} of the player's own entities
+var _last: Dictionary = {}  # id -> {tile, kind, damaged, enclave} of the player's own entities
 var _last_tick := -1  # tick of the previous update; repeated calls on the same tick are skipped
 
 
@@ -27,7 +27,8 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		if e.owner != player or (e.kind != "unit" and e.kind != "building"):
 			continue
 		snap[id] = e.hp
-		last[id] = {"tile": _tile_of(e), "kind": e.kind, "damaged": e.hp < e.max_hp}
+		last[id] = {"tile": _tile_of(e), "kind": e.kind, "damaged": e.hp < e.max_hp,
+			"enclave": e.kind == "building" and Defs.building_def(e.type).get("enclave", false)}
 		if not _hp.has(id) or e.hp >= _hp[id]:
 			continue
 		if not _hostile_source(world, e, player):
@@ -48,7 +49,7 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 			continue
 		var gone: Dictionary = _last[id]
 		var kind: String = gone.kind
-		if world.get_entity(id) != null:
+		if gone.enclave and world.get_entity(id) != null:
 			kind = "enclave"
 		elif kind == "building" and not gone.damaged:
 			continue

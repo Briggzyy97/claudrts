@@ -134,9 +134,8 @@ func test_damaged_building_destroyed_alerts() -> void:
 	rax.hp -= 10
 	rax.last_attacker = -1
 	log.update(w, 0, 1)
-	_forget(log)
 	w.remove_entity(rax.id)
-	var a := log.update(w, 0, 300)
+	var a := log.update(w, 0, 300)  # past the 200-tick throttle window
 	assert_eq(a.size(), 1)
 	assert_eq([a[0].kind, a[0].tile], ["building", Vector2i(40, 40)])
 
@@ -162,9 +161,15 @@ func test_captured_enclave_alerts() -> void:
 	assert_eq(AlertLog.banner_text("enclave"), "Enclave lost")
 
 
-## Lets the throttle window of earlier alerts lapse for the next update.
-func _forget(log: AlertLog) -> void:
-	log._recent.clear()
+func test_owner_flipped_non_enclave_is_not_enclave_lost() -> void:
+	var w := _w()
+	var sc := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	sc.owner = 1
+	var a := log.update(w, 0, 1)
+	assert_eq(a.size(), 1)
+	assert_eq(a[0].kind, "unit")
 
 
 func test_same_tick_update_is_skipped() -> void:
