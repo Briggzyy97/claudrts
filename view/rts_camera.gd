@@ -12,7 +12,7 @@ const PAN_SPEED := 1.1  # world units per second per metre of height
 
 var map_size := 128.0
 var focus := Vector3(64.0, 0.0, 64.0)
-var height := 26.0
+var height := 22.0
 var edge_pan_enabled := true
 
 

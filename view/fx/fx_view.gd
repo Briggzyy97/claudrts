@@ -153,7 +153,7 @@ func set_capture(world: World) -> void:
 			continue
 		var e: Entity = want[id]
 		var ring := MeshInstance3D.new()
-		ring.mesh = entity_view._mesh("ring") if entity_view != null else _ring_mesh()
+		ring.mesh = entity_view.ring_mesh() if entity_view != null else _ring_mesh()
 		ring.material_override = _ring_material(e.capture_player)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var r := float(maxi(e.footprint, 1)) * 1.15

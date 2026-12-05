@@ -12,10 +12,6 @@ uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float specular : hint_range(0.0, 1.0) = 0.5;
 uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
-#ifdef FOG_SCAFFOLD
-uniform float scaffold_alpha : hint_range(0.0, 1.0) = 0.5;
-uniform float scaffold_lighten : hint_range(0.0, 1.0) = 0.45;
-#endif
 #ifdef FOG_REVEAL
 // Construction reveal: everything above reveal_height (model-space metres, set
 // per instance) is cut away; a thin band below the cut and the exposed inside
@@ -49,12 +45,6 @@ void fragment() {
 		}
 		base *= vc;
 	}
-#ifdef FOG_SCAFFOLD
-	// Blueprint look: every part in a light team tint, keeping a little of the
-	// parts' own shading so the silhouette still reads.
-	float shade = 0.8 + 0.2 * dot(base, vec3(0.299, 0.587, 0.114));
-	base = mix(team_color.rgb, vec3(1.0), scaffold_lighten) * shade;
-#endif
 #ifdef FOG_REVEAL
 	if (v_model_y > reveal_height) {
 		discard;
@@ -75,9 +65,4 @@ void fragment() {
 	SPECULAR = specular * fog_brightness(f);
 	EMISSION = emission_color.rgb * emission_energy * fog_brightness(f) + fog_uncharted_emission(f, wp.xz);
 	FOG = fog_haze(VERTEX, f);
-#ifdef FOG_SCAFFOLD
-	// "Under construction" bands: alternating denser / airier stripes every 0.2 m.
-	float band = step(0.5, fract(wp.y * 5.0));
-	ALPHA = scaffold_alpha * mix(0.55, 1.15, band);
-#endif
 }

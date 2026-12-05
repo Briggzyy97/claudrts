@@ -1,7 +1,7 @@
 class_name EntityView
 extends Node3D
 ## Renders sim entities. One MeshInstance3D per entity id; meshes and materials
-## are shared per type/team (VoxelModels, falling back to PlaceholderMeshes, +
+## are shared per type/team (VoxelModels, with a team cube for unknown types, +
 ## fogged ShaderMaterials).
 ## Hides entities the local player can't see (ViewRules). Reads the World only.
 
@@ -11,6 +11,9 @@ const RESOURCE_MIN_SCALE := 0.35
 const SCAFFOLD_MIN_SCALE := 0.15
 const UNIT_BAR_TOP := 1.0
 const REVEAL_ALL := 1000.0  # reveal height that shows the whole model
+const RING_COLOR := Color(0.5, 1.0, 0.58)  # selection ring: team-agnostic bright green
+const RING_INNER := 0.53
+const RING_OUTER := 0.6
 
 var player := 0
 var nodes: Dictionary = {}  # entity id -> MeshInstance3D
@@ -49,8 +52,7 @@ func warm_meshes() -> void:
 ## Voxel model heights are computed once per type and cached on this view.
 func top_height(e: Entity) -> float:
 	if not _heights.has(e.type):
-		_heights[e.type] = VoxelModels.height(e.type) if VoxelModels.has_model(e.type) \
-				else PlaceholderMeshes.HEIGHTS.get(e.type, UNIT_BAR_TOP)
+		_heights[e.type] = VoxelModels.height(e.type)
 	var h: float = _heights[e.type]
 	if e.kind == "building" and not e.complete:
 		h *= scaffold_scale(e)
@@ -151,13 +153,20 @@ func _refresh_rings() -> void:
 			continue
 		var ring := MeshInstance3D.new()
 		ring.name = "SelectionRing"
-		ring.mesh = _mesh("ring")
+		ring.mesh = ring_mesh()
 		ring.material_override = _ring_material()
 		ring.position = Vector3(0.0, 0.06, 0.0)
 		if footprints.has(id):
 			var r: float = footprints[id] * 0.95
 			ring.scale = Vector3(r, 1.0, r)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fill := MeshInstance3D.new()
+		fill.name = "Fill"
+		fill.mesh = _mesh("ring_fill")
+		fill.material_override = _ring_fill_material()
+		fill.position = Vector3(0.0, -0.005, 0.0)
+		fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.add_child(fill)
 		nodes[id].add_child(ring)
 		rings[id] = ring
 
@@ -167,9 +176,49 @@ func _ring_material() -> Material:
 		return _materials["ring"]
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.45, 1.0, 0.55)
+	mat.albedo_color = RING_COLOR
 	_materials["ring"] = mat
 	return mat
+
+
+## Translucent fill inside the ring: the disc's vertex alpha fades from the rim inwards.
+func _ring_fill_material() -> Material:
+	if _materials.has("ring_fill"):
+		return _materials["ring_fill"]
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = RING_COLOR
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_materials["ring_fill"] = mat
+	return mat
+
+
+## Shared flat selection/capture ring mesh (unit radius ~0.58, lies on y = 0).
+func ring_mesh() -> Mesh:
+	return _mesh("ring")
+
+
+## Flat annulus (or, inner 0, a disc) in the XZ plane facing up. Vertex alpha:
+## a_in at the inner edge, a_out at the outer edge.
+static func _flat_ring(r_in: float, r_out: float, segments: int, a_in: float, a_out: float) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in segments:
+		var a0 := TAU * i / segments
+		var a1 := TAU * (i + 1) / segments
+		var i0 := Vector3(cos(a0) * r_in, 0.0, sin(a0) * r_in)
+		var i1 := Vector3(cos(a1) * r_in, 0.0, sin(a1) * r_in)
+		var o0 := Vector3(cos(a0) * r_out, 0.0, sin(a0) * r_out)
+		var o1 := Vector3(cos(a1) * r_out, 0.0, sin(a1) * r_out)
+		var ci := Color(1, 1, 1, a_in)
+		var co := Color(1, 1, 1, a_out)
+		for v in [[i0, ci], [o0, co], [o1, co], [i0, ci], [o1, co], [i1, ci]]:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+	return st.commit()
 
 
 func _create(e: Entity) -> MeshInstance3D:
@@ -261,22 +310,13 @@ func _mesh(key: String) -> Mesh:
 	var m: Mesh
 	match key:
 		"ring":
-			var t := TorusMesh.new()
-			t.inner_radius = 0.5
-			t.outer_radius = 0.6
-			t.rings = 24
-			t.ring_segments = 6
-			var st := SurfaceTool.new()  # flatten so it lies on the ground
-			st.append_from(t, 0, Transform3D(Basis.from_scale(Vector3(1, 0.15, 1)), Vector3.ZERO))
-			m = st.commit()
+			m = _flat_ring(RING_INNER, RING_OUTER, 40, 1.0, 1.0)
+		"ring_fill":
+			m = _flat_ring(0.0, RING_INNER, 40, 0.04, 0.3)
 		_:
 			m = VoxelModels.mesh(key)
 			if m == null:
-				m = PlaceholderMeshes.build(key)
-			if m == null:
-				var b := PlaceholderMeshes.new()
-				b.box(Vector3(0, 0.3, 0), Vector3(0.6, 0.6, 0.6), PlaceholderMeshes.team())
-				m = b.commit()
+				m = VoxelModels.fallback_mesh()
 	_meshes[key] = m
 	return m
 
@@ -292,7 +332,7 @@ func _team_material(owner: int, reveal: bool) -> Material:
 		"use_team_mask": true,
 		"team_color": col,
 		"roughness": 0.6,
-	}, false, reveal)
+	}, reveal)
 	_materials[key] = mat
 	return mat
 

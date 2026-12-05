@@ -30,6 +30,17 @@ static func mesh(type: String) -> Mesh:
 	return null if g == null else VoxelMesher.mesh(g)
 
 
+## Stand-in for a type with no model: a 10-voxel (0.625 m) team-coloured cube.
+static func fallback_grid() -> VoxelGrid:
+	var g := VoxelGrid.new(10, 10, 10)
+	g.fill(Vector3i.ZERO, Vector3i(9, 9, 9), Palette.team())
+	return g
+
+
+static func fallback_mesh() -> Mesh:
+	return VoxelMesher.mesh(fallback_grid())
+
+
 ## Top of the model in metres (its mesh AABB top); UNIT_BAR_TOP when unknown.
 static func height(type: String) -> float:
 	var g := grid(type)

@@ -234,3 +234,52 @@ func test_reveal_param_sent_on_change_only() -> void:
 	assert_true(second > first, "progress raises the reveal (%f > %f)" % [second, first])
 	mi.free()
 	ev.free()
+
+
+## No view script references the old placeholder meshes (deleted in plan 6).
+func test_no_placeholder_refs() -> void:
+	var files := _gd_files("res://view")
+	assert_true(files.size() > 10, "scanned view scripts")
+	for path in files:
+		var text := FileAccess.get_file_as_string(path)
+		assert_false(text.contains("PlaceholderMeshes"), "%s references PlaceholderMeshes" % path)
+	assert_false(FileAccess.file_exists("res://view/placeholder_meshes.gd"), "placeholder_meshes.gd deleted")
+
+
+func _gd_files(dir: String) -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_gd_files(dir.path_join(d)))
+	return out
+
+
+## Unknown types fall back to a small team-coloured voxel cube.
+func test_fallback_grid() -> void:
+	var g := VoxelModels.fallback_grid()
+	assert_true(g != null)
+	assert_eq(g.get_v(Vector3i(0, 0, 0)), Palette.team())
+	assert_true(VoxelModels.fallback_mesh() != null)
+
+
+## The selection ring is a thin bright ring plus a soft translucent inner fill.
+func test_selection_ring_has_inner_fill() -> void:
+	var ev := EntityView.new()
+	var e := Entity.new()
+	e.id = 3
+	e.type = "militia"
+	e.kind = "unit"
+	e.owner = 0
+	var mi := ev._create(e)
+	ev.nodes[3] = mi
+	ev.add_child(mi)
+	ev.set_selected([3])
+	var ring: MeshInstance3D = ev.rings[3]
+	assert_true(ring.mesh == ev.ring_mesh())
+	var fill := ring.get_node_or_null("Fill") as MeshInstance3D
+	assert_true(fill != null, "inner fill")
+	var mat := fill.material_override as BaseMaterial3D
+	assert_true(mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "fill is translucent")
+	ev.free()

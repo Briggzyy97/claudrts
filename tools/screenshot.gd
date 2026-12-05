@@ -58,6 +58,7 @@ func _process(_delta: float) -> bool:
 				game.world.remove_entity(id)
 	if _frames < WAIT_FRAMES:
 		return false
+	print("draw calls: ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	DirAccess.make_dir_recursive_absolute(_out.get_base_dir())
 	var img := root.get_texture().get_image()
 	var err := img.save_png(_out)

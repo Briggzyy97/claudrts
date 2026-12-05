@@ -2,6 +2,13 @@
 
 A Godot 4 RTS whose game logic is a deterministic, test-driven simulation in GDScript.
 
+![Start of a match: the hub, three scavengers and the fog of war](docs/screenshots/plan6-base.png)
+
+| | |
+| --- | --- |
+| ![Militia and crossbows fighting at the map centre](docs/screenshots/plan6-units.png) | ![Enclaves around the hub: foundry, signal mast, bone riders, rail station, dam](docs/screenshots/plan6-enclaves.png) |
+| ![Hit sparks and crossbow bolts mid-battle](docs/screenshots/plan6-fx.png) | ![Terrain, water, buildings and explored-but-unseen ground](docs/screenshots/plan6-terrain.png) |
+
 ## Setup: build Godot from source
 
 Target engine: Godot 4.7.2 (tag `4.7.2-stable`).
@@ -201,6 +208,39 @@ unfinished foundations count as buildings). The last player standing wins and th
 Defeat) overlay appears. Destroy every enemy building: with `--raid` you can defend against the
 attack, then counter-attack the enemy hub and everything around it.
 
+## Graphics
+
+Everything is drawn from code; there are no imported 3D assets.
+
+- **Voxel models** are built in code under `view/voxel/models/`: `unit_models.gd`,
+  `building_models.gd` (including enclaves and the construction-site frame) and
+  `nature_models.gd` (resources, grass/flower/pebble props, ruins). Each builder fills a
+  `VoxelGrid` (`view/voxel/voxel_grid.gd`) of 1/16 m voxels. Grid x is right, y is up and
+  z index 0 is the front, so models face −Z.
+- **Palette:** fixed colours live in `view/voxel/palette.gd`. `Palette.team(shade)` marks
+  a voxel as a team part (vertex alpha 1, rgb a brightness shade). The material tints these
+  parts with the owner's colour, or neutral gold for unowned enclaves and their guards.
+- **Meshing:** `view/voxel/voxel_mesher.gd` greedy-meshes a grid and bakes per-vertex
+  ambient occlusion and face shading into the vertex colours. `view/voxel/voxel_models.gd`
+  (`VoxelModels`) maps an entity type to its grid. `EntityView` builds every mesh once at
+  game start (`warm_meshes`) and shares it per type. A type with no model is drawn as a
+  small team-coloured cube.
+- **Adding a model for a new type:** write a builder (`static func _my_type() -> VoxelGrid`)
+  in the matching `*_models.gd`, add a branch for it in that file's `build()`, and add the
+  type to its `TYPES` list (`VoxelModels.grid`, `types` and `has_model` read those lists).
+  The mesher bakes AO for you, so no extra step is needed. `tests/test_voxel_models.gd`
+  checks sizes, team parts and facing.
+- **Materials and fog:** world materials come from `FogView.lit_material(...)` or shaders
+  that include `res://shaders/fogged.gdshaderinc`, so nothing shows outside the local
+  player's vision. Terrain is built by `view/map_view.gd`; water uses `shaders/water.gdshader`.
+- **Effects** (bolts, hit sparks, dust, smoke, debris, capture rings) are in `view/fx/`.
+  `fx_logic.gd` picks events from the World and `fx_view.gd` plays them.
+- **Animation** (walk bob, attack lunge/recoil, gather swing) is procedural, in
+  `view/anim/unit_animator.gd`. Fading corpses are in `view/anim/corpse_view.gd`.
+- **Lighting** is set in `scenes/game.tscn`: a warm late-afternoon sun from the south-west
+  with shadows, a procedural sky, sky ambient, SSAO, subtle glow and a small
+  saturation/contrast boost.
+
 ## Screenshot tool
 
 `tools/screenshot.gd` renders `scenes/game.tscn` for ~30 frames and saves the viewport as a PNG.
@@ -208,7 +248,7 @@ Headless machines need a virtual X server:
 
 ```bash
 xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
-  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--demo-minimap] [--demo-hud] [--cam-height=H]
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--demo-minimap] [--demo-hud] [--cam-height=H] [--focus=X,Y] [--kill-units=N]
 ```
 
 (If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
@@ -228,3 +268,7 @@ xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
 | `--demo-enclave` | Near player 0's hub: a neutral Signal Keepers enclave with its five guards, a neutral Dam Wardens enclave half captured by three militia (capture bar ~50%), an owned Bone Riders enclave with Beast Taming researched and a Bone Rider training (selected), an owned Rail Clan (HUD "Rail ready"), a neutral Foundry, a Bone Rider and a War Rig (screenshot tool only) |
 | `--demo-hud` | Full HUD check: minimap, the "Idle: N" button with a count, and an under-attack banner raised by an enemy militia hitting a scavenger (screenshot tool only) |
 | `--cam-height=H` | Camera height in metres (12–60) for the capture |
+| `--focus=X,Y` | Centre the camera on tile (X, Y) |
+| `--kill-units=N` | Removes the N visible units nearest the view centre just before capture, so their corpses show |
+
+The tool also prints the frame's draw-call count (`draw calls: N`) before saving.
