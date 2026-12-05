@@ -171,7 +171,7 @@ func _apply_raid() -> void:
 func _sync_view() -> void:
 	fog_view.sync()
 	_sync_footprints()
-	entity_view.sync(world, driver.alpha())
+	entity_view.sync(world, driver.alpha(), Time.get_ticks_msec() / 1000.0)
 	health_bars.sync(world, entity_view)
 	capture_bars.sync(world, entity_view, local_player)
 	selection_panel.show_selection(world, local_player, selection.selected)

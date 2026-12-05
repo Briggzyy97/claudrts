@@ -24,6 +24,10 @@ var _meshes: Dictionary = {}  # key -> Mesh
 var _materials: Dictionary = {}  # key -> Material
 var _heights: Dictionary = {}  # type -> drawn top height (metres)
 var _reveals: Dictionary = {}  # incomplete building id -> reveal height last sent to its instance
+var _was_visible: Dictionary = {}  # unit id -> shown on the previous sync (corpses only for seen deaths)
+var _time := 0.0
+var _last_now := -1.0
+var _corpses: CorpseView
 
 
 ## Converts sim milli-tile coordinates (float, possibly interpolated) to world space.
@@ -65,7 +69,16 @@ static func scaffold_scale(e: Entity) -> float:
 	return clampf(float(e.progress) / float(maxi(bt, 1)), SCAFFOLD_MIN_SCALE, 1.0)
 
 
-func sync(world: World, alpha: float) -> void:
+## `now`: real time in seconds (drives walk/gather animation and corpse fading).
+func sync(world: World, alpha: float, now: float = 0.0) -> void:
+	var dt := 0.0 if _last_now < 0.0 else maxf(now - _last_now, 0.0)
+	_last_now = now
+	_time = now
+	if _corpses == null:
+		_corpses = CorpseView.new()
+		_corpses.name = "Corpses"
+		add_child(_corpses)
+	_corpses.advance(dt)
 	for id in world.entities:
 		var e: Entity = world.entities[id]
 		var mi: MeshInstance3D = nodes.get(id, null)
@@ -75,10 +88,15 @@ func sync(world: World, alpha: float) -> void:
 			add_child(mi)
 		var shown := ViewRules.entity_visible_to(world, player, e)
 		mi.visible = shown
+		if e.kind == "unit":
+			_was_visible[id] = shown
 		if shown:
 			_update(mi, e, alpha, world)
 	for id in nodes.keys():
 		if not world.entities.has(id):
+			if _was_visible.get(id, false):
+				_spawn_corpse(nodes[id])
+			_was_visible.erase(id)
 			nodes[id].queue_free()
 			nodes.erase(id)
 			rings.erase(id)
@@ -86,6 +104,26 @@ func sync(world: World, alpha: float) -> void:
 			footprints.erase(id)
 			_reveals.erase(id)
 	_refresh_rings()
+
+
+func _spawn_corpse(mi: MeshInstance3D) -> void:
+	if mi.get_meta("kind", "") != "unit":
+		return
+	var base := Transform3D(Basis.from_euler(Vector3(0.0, mi.rotation.y, 0.0)), mi.position)
+	_corpses.spawn(mi.mesh, _corpse_material(mi.material_override), base)
+
+
+## Darkened copy of a unit material (albedo_color 0.6), cached per source material.
+func _corpse_material(src: Material) -> Material:
+	var key := "corpse_%d" % src.get_instance_id() if src != null else "corpse_none"
+	if _materials.has(key):
+		return _materials[key]
+	var mat: Material = null
+	if src is ShaderMaterial:
+		mat = src.duplicate()
+		mat.set_shader_parameter("albedo_color", Color(0.6, 0.6, 0.6, 1.0))
+	_materials[key] = mat
+	return mat
 
 
 ## Shows a ring under each listed unit; ids without an entity are ignored.
@@ -152,6 +190,7 @@ func _create(e: Entity) -> MeshInstance3D:
 			sites[e.id] = site
 		_:
 			mi.material_override = _team_material(e.owner, false)
+			mi.set_meta("kind", "unit")
 	return mi
 
 
@@ -165,6 +204,10 @@ func _update(mi: MeshInstance3D, e: Entity, alpha: float, world: World) -> void:
 				dir = Vector2(world.entities[e.target_id].pos - e.pos)
 			if dir.length_squared() > 1.0:
 				mi.rotation.y = atan2(-dir.x, -dir.y)  # mesh faces -Z
+			var pose := UnitAnimator.pose(_anim_state(e, world), _time)
+			mi.rotation.x = pose.tilt
+			var fwd := Vector3(-sin(mi.rotation.y), 0.0, -cos(mi.rotation.y))
+			w += pose.offset + fwd * pose.lunge
 		"building":
 			_update_building(mi, e)
 		"resource":
@@ -178,6 +221,19 @@ func _update(mi: MeshInstance3D, e: Entity, alpha: float, world: World) -> void:
 ## Incomplete: the full-size model with the team's reveal material, cut at
 ## reveal_height (a per-instance shader parameter, so one material per team),
 ## inside the site frame. Complete: the solid material, frame hidden.
+func _anim_state(e: Entity, world: World) -> Dictionary:
+	var def := Defs.unit_def(e.type)
+	var max_cd: int = maxi(def.get("cooldown", 1), 1)
+	return {
+		"moving": UnitAnimator.is_moving(e.prev_pos, e.pos),
+		"speed": float(def.get("speed", 54)) * float(World.TICK_RATE) / 1000.0,
+		"attacking": e.cooldown > 0 and world.entities.has(e.target_id),
+		"attack_phase": 1.0 - float(e.cooldown) / float(max_cd),
+		"gathering": e.gather_state == "harvesting",
+		"seed": e.id,
+	}
+
+
 func _update_building(mi: MeshInstance3D, e: Entity) -> void:
 	var site: MeshInstance3D = sites.get(e.id, null)
 	var mat := _team_material(e.owner, not e.complete)

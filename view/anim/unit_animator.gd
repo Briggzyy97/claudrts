@@ -1,0 +1,35 @@
+class_name UnitAnimator
+extends RefCounted
+## Pure procedural unit animation: walk bob, attack lunge, gather swing.
+
+const BOB_HEIGHT := 0.06
+const MAX_LUNGE := 0.12
+const MAX_STEP_MILLI := 300
+
+
+## state: moving, speed (tiles/s), attacking, attack_phase (0 = just fired .. 1 = ready),
+## gathering, seed. Returns {offset: Vector3, tilt: float (radians), lunge: float (metres)}.
+static func pose(state: Dictionary, t: float) -> Dictionary:
+	var offset := Vector3.ZERO
+	var tilt := 0.0
+	var lunge := 0.0
+	var sd: int = state.get("seed", 0)
+	var desync := float(sd % 97) * 0.6180339
+	if state.get("moving", false):
+		var period := 0.5 / maxf(state.get("speed", 0.0), 0.5)
+		var ph := TAU * (t / period + desync)
+		offset.y = BOB_HEIGHT * 0.5 * (1.0 - cos(ph))
+		tilt = 0.05 * sin(ph)
+	elif state.get("gathering", false):
+		tilt = 0.18 * sin(t * 7.0 + desync * TAU)
+	if state.get("attacking", false):
+		var p: float = state.get("attack_phase", 1.0)
+		if p < 0.5:
+			lunge = MAX_LUNGE * (1.0 - p * 2.0)
+	return {"offset": offset, "tilt": tilt, "lunge": lunge}
+
+
+## True when a unit moved a walking-sized step in one sim tick (a larger jump is a teleport).
+static func is_moving(prev: Vector2i, cur: Vector2i) -> bool:
+	var d := Vector2(cur - prev).length()
+	return d > 0.0 and d <= float(MAX_STEP_MILLI)
