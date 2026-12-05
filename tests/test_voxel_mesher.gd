@@ -127,3 +127,16 @@ func test_team_ratio() -> void:
 	g.set_v(Vector3i(1, 0, 0), Palette.RUST)
 	var r := VoxelMesher.team_face_ratio(g)
 	assert_true(r > 0.4 and r < 0.6, "ratio %s" % r)
+
+
+## Downward faces of the ground layer (y 0) are never seen and are not counted;
+## downward faces higher up (overhangs) are.
+func test_team_ratio_ignores_ground_undersides() -> void:
+	var g := VoxelGrid.new(1, 2, 1)
+	g.set_v(Vector3i(0, 0, 0), Palette.RUST)
+	g.set_v(Vector3i(0, 1, 0), Palette.team())
+	assert_true(absf(VoxelMesher.team_face_ratio(g) - 5.0 / 9.0) < 1e-6, "stacked %f" % VoxelMesher.team_face_ratio(g))
+	var h := VoxelGrid.new(1, 3, 1)
+	h.set_v(Vector3i(0, 0, 0), Palette.RUST)
+	h.set_v(Vector3i(0, 2, 0), Palette.team())
+	assert_true(absf(VoxelMesher.team_face_ratio(h) - 6.0 / 11.0) < 1e-6, "overhang %f" % VoxelMesher.team_face_ratio(h))

@@ -75,6 +75,7 @@ func _ready() -> void:
 	map_view.build(world.map)
 	fog_view.build(world, local_player)
 	entity_view.player = local_player
+	entity_view.warm_meshes()
 	camera.map_size = float(world.map.size)
 	var hub := _find_hub(local_player)
 	if hub != null:

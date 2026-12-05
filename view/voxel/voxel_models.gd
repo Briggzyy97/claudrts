@@ -15,6 +15,11 @@ static func grid(type: String) -> VoxelGrid:
 	return null
 
 
+## Every type with a voxel model.
+static func types() -> Array:
+	return UnitModels.TYPES + BuildingModels.TYPES + NatureModels.TYPES
+
+
 static func has_model(type: String) -> bool:
 	return UnitModels.TYPES.has(type) or BuildingModels.TYPES.has(type) or NatureModels.TYPES.has(type)
 

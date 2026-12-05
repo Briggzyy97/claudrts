@@ -193,3 +193,44 @@ func test_incomplete_building_uses_reveal_material() -> void:
 	assert_false((mi.material_override as ShaderMaterial).shader.resource_path.ends_with("fogged_reveal.gdshader"))
 	mi.free()
 	ev.free()
+
+
+## After warm_meshes every registered type is cached: _mesh() builds nothing new
+## and returns the same mesh; drawn heights match the model heights.
+func test_warm_meshes_prebuilds_every_type() -> void:
+	var ev := EntityView.new()
+	ev.warm_meshes()
+	var n := ev._meshes.size()
+	for k in VoxelModels.types():
+		assert_true(ev._meshes.has(k), "%s cached" % k)
+		var m: Mesh = ev._meshes.get(k)
+		assert_true(ev._mesh(k) == m, "%s is a cache hit" % k)
+	assert_eq(ev._meshes.size(), n)
+	for k in ["hub", "militia", "watchtower"]:
+		assert_true(absf(ev._heights[k] - VoxelModels.height(k)) < 1e-4, "%s height" % k)
+	ev.free()
+
+
+## Reveal height is pushed to the instance only when it changes.
+func test_reveal_param_sent_on_change_only() -> void:
+	var ev := EntityView.new()
+	var e := Entity.new()
+	e.id = 9
+	e.type = "shelter"
+	e.kind = "building"
+	e.owner = 0
+	e.footprint = 2
+	e.complete = false
+	e.progress = 100
+	var mi := ev._create(e)
+	ev._update_building(mi, e)
+	var first: float = mi.get_instance_shader_parameter("reveal_height")
+	mi.set_instance_shader_parameter("reveal_height", -5.0)  # marker
+	ev._update_building(mi, e)
+	assert_eq(mi.get_instance_shader_parameter("reveal_height"), -5.0)
+	e.progress = 200
+	ev._update_building(mi, e)
+	var second: float = mi.get_instance_shader_parameter("reveal_height")
+	assert_true(second > first, "progress raises the reveal (%f > %f)" % [second, first])
+	mi.free()
+	ev.free()

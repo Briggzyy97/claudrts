@@ -23,11 +23,21 @@ var _selected_set: Dictionary = {}
 var _meshes: Dictionary = {}  # key -> Mesh
 var _materials: Dictionary = {}  # key -> Material
 var _heights: Dictionary = {}  # type -> drawn top height (metres)
+var _reveals: Dictionary = {}  # incomplete building id -> reveal height last sent to its instance
 
 
 ## Converts sim milli-tile coordinates (float, possibly interpolated) to world space.
 static func to_world(milli: Vector2) -> Vector3:
 	return Vector3(milli.x / 1000.0, 0.0, milli.y / 1000.0)
+
+
+## Builds and caches the mesh and drawn height of every voxel model type, so no
+## mesh is built mid-game when a type is first seen. Called once at game start.
+func warm_meshes() -> void:
+	for type in VoxelModels.types():
+		var m := _mesh(type)
+		if not _heights.has(type):
+			_heights[type] = m.get_aabb().end.y  # == VoxelModels.height, without a rebuild
 
 
 ## Height above the ground of the entity's drawn top (incomplete buildings: the reveal line).
@@ -74,6 +84,7 @@ func sync(world: World, alpha: float) -> void:
 			rings.erase(id)
 			sites.erase(id)
 			footprints.erase(id)
+			_reveals.erase(id)
 	_refresh_rings()
 
 
@@ -172,8 +183,13 @@ func _update_building(mi: MeshInstance3D, e: Entity) -> void:
 	var mat := _team_material(e.owner, not e.complete)
 	if mi.material_override != mat:
 		mi.material_override = mat
-	if not e.complete:
-		mi.set_instance_shader_parameter("reveal_height", reveal_height(e))
+	if e.complete:
+		_reveals.erase(e.id)
+	else:
+		var rh := reveal_height(e)
+		if _reveals.get(e.id, -1.0) != rh:
+			mi.set_instance_shader_parameter("reveal_height", rh)
+			_reveals[e.id] = rh
 	if site != null:
 		site.visible = not e.complete
 
