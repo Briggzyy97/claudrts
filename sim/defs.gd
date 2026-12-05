@@ -34,6 +34,9 @@ const UNITS := {
 const GUARD_RADIUS := 7  # guards engage player units within 7 tiles of the enclave centre
 const GUARD_LEASH := 9  # guards never chase beyond 9 tiles from the centre; then walk home
 const GUARD_MAX := 5
+const CAPTURE_TICKS := 400  # 20 s of uncontested presence
+const CAPTURE_RADIUS := 3  # Chebyshev tiles from the footprint
+const GUARD_RESPAWN_TICKS := 1200  # one guard per 60 s while neutral and below GUARD_MAX
 const RAIL_COOLDOWN := 1200
 const RAIL_MAX_UNITS := 10
 const RAIL_RANGE := 3  # units within 3 tiles (Chebyshev, footprint) of a station can board
@@ -123,6 +126,3 @@ static func building_def(type: String) -> Dictionary:
 ## Missing keys: pop 0, dropoff [], trains [], attack 0 (callers pass the default).
 static func stat(def: Dictionary, key: String, default: Variant) -> Variant:
 	return def.get(key, default)
-const CAPTURE_TICKS := 400  # 20 s of uncontested presence
-const CAPTURE_RADIUS := 3  # Chebyshev tiles from the footprint
-const GUARD_RESPAWN_TICKS := 1200  # one guard per 60 s while neutral and below GUARD_MAX

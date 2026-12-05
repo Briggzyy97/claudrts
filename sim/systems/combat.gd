@@ -9,6 +9,8 @@ const REPATH_DRIFT := 2
 ## Ticks a military unit ignores a target it found unreachable.
 const IGNORE_TICKS := 100
 const ACQUIRE_STAGGER := 5
+## An idle guard at home regains 1 hp this often.
+const GUARD_REGEN_TICKS := 20
 
 
 ## Distance (milli-tiles) from unit u to target t: centre distance for units, distance to the
@@ -37,6 +39,8 @@ static func update(world: World) -> void:
 					_guard_return(world, e)
 				else:
 					_update_attacker(world, e)
+			elif e.order == "move" and _is_guard(e):
+				_update_returning_guard(world, e)
 			elif e.order == "idle" and _is_military(e):
 				if _is_guard(e):
 					_update_idle_guard(world, e)
@@ -84,24 +88,47 @@ static func _guard_return(world: World, g: Entity) -> void:
 	_guard_walk_home(world, g)
 
 
+## A guard within one tile of its home tile counts as home (the tile may be occupied or
+## walled in), as does one whose home tile cannot be walked to at all.
+static func _guard_at_home(world: World, g: Entity) -> bool:
+	return g.home_tile.x < 0 or _cheb(g.tile, g.home_tile) <= 1 or not world.map.is_passable(g.home_tile)
+
+
 static func _guard_walk_home(world: World, g: Entity) -> void:
-	if g.home_tile.x < 0 or g.tile == g.home_tile:
+	if _guard_at_home(world, g):
 		return
 	g.order = "move"
 	Movement.plan_path(world, g, g.home_tile)
 
 
-static func _update_idle_guard(world: World, g: Entity) -> void:
+## A guard walking home that is hit by a player unit within the leash fights back.
+static func _update_returning_guard(world: World, g: Entity) -> void:
 	var home := world.get_entity(g.home_id)
+	if home != null:
+		_retaliate(world, g, home)
+
+
+## Starts attacking the last attacker if it is a player unit within the leash of home.
+static func _retaliate(world: World, g: Entity, home: Entity) -> bool:
 	var a := world.get_entity(g.last_attacker)
 	g.last_attacker = -1
-	if home == null:
-		return
-	var radius := Defs.GUARD_RADIUS * Fx.SCALE
 	if a != null and a.kind == "unit" and a.owner >= 0 and valid_target(g, a) \
-			and Fx.dist(a.pos, home.pos) <= radius and not (a.id == g.ignore_id and world.tick < g.ignore_until):
+			and Fx.dist(a.pos, home.pos) <= Defs.GUARD_LEASH * Fx.SCALE \
+			and not (a.id == g.ignore_id and world.tick < g.ignore_until):
 		_start_attack(g, a.id)
+		return true
+	return false
+
+
+static func _update_idle_guard(world: World, g: Entity) -> void:
+	var home := world.get_entity(g.home_id)
+	if home == null:
+		g.last_attacker = -1
 		return
+	if _retaliate(world, g, home):
+		return
+	if g.hp < g.max_hp and _guard_at_home(world, g) and (g.id + world.tick) % GUARD_REGEN_TICKS == 0:
+		g.hp += 1
 	if (g.id + world.tick) % ACQUIRE_STAGGER != 0:
 		return
 	if not _try_acquire_guard(world, g, home):
@@ -256,15 +283,15 @@ static func _try_acquire(world: World, u: Entity) -> void:
 static func _update_tower(world: World, b: Entity) -> void:
 	var rng: int = Stats.building(world, b.owner, b.type, "range")
 	var t := world.get_entity(b.target_id)
-	if t == null or t.kind != "unit" or not valid_target(b, t) or dist_to(b, t) > rng:
+	if t == null or t.kind != "unit" or t.owner < 0 or not valid_target(b, t) or dist_to(b, t) > rng:
 		b.target_id = -1
 		t = null
 		if (b.id + world.tick) % ACQUIRE_STAGGER == 0:
 			var best_d := 0
 			for id in world.grid.query(b.pos, rng):
 				var c := world.get_entity(id)
-				if c == null or c.kind != "unit" or not valid_target(b, c):
-					continue
+				if c == null or c.kind != "unit" or c.owner < 0 or not valid_target(b, c):
+					continue  # towers leave neutral guards alone
 				var d := dist_to(b, c)
 				if d <= rng and (t == null or d < best_d):
 					t = c

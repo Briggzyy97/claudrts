@@ -237,8 +237,7 @@ func _right_click(screen: Vector2) -> void:
 			game.driver.queue(cmd)
 		return
 	var clicked := OrderLogic.right_click_target(world, Vector2(g.x, g.z), game.local_player)
-	var cmd := OrderLogic.order_for_right_click(world, game.local_player, selected, clicked, tile)
-	if not cmd.is_empty():
+	for cmd in OrderLogic.order_for_right_click(world, game.local_player, selected, clicked, tile):
 		game.driver.queue(cmd)
 
 

@@ -27,8 +27,10 @@ static func create(seed: int) -> World:
 		var tiles: Array[Vector2i] = []
 		if k < enclaves.size() / 2:
 			var ring := _ring_tiles(w.map, home.tile, home.footprint)
+			# Spread around the ring (indices 0, 3, 6, 9, 12) rather than clumped on one side.
 			for i in GUARD_TYPES.size():
-				tiles.append(ring[i])
+				var idx := i * 3 if ring.size() > 12 else i * ring.size() / GUARD_TYPES.size()
+				tiles.append(ring[idx])
 		else:
 			# Mirror enclaves get the point mirror of their partner's guard tiles.
 			for t in guard_tiles[k - enclaves.size() / 2]:

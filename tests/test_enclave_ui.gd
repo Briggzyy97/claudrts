@@ -20,45 +20,48 @@ func _rail_world(active := true) -> World:
 func test_rail_right_click_on_other_station_is_rail() -> void:
 	var w := _rail_world()
 	var c := OrderLogic.order_for_right_click(w, 0, [3, 4], 2, Vector2i(21, 21))
-	assert_eq(c, Commands.rail(0, [3, 4], 2))
+	assert_eq(c, [Commands.rail(0, [3], 2), Commands.move(0, [4], Vector2i(21, 21))], "only the unit near a station boards")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21)), [Commands.rail(0, [3], 2)])
+	var d := w.spawn_unit(0, "militia", Vector2i(6, 7))  # id 5, also near the hub
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3, d.id], 2, Vector2i(21, 21)), [Commands.rail(0, [3, 5], 2)])
 
 
 func test_rail_on_cooldown_falls_back_to_move() -> void:
 	var w := _rail_world()
 	w.rail_ready_at[0] = w.tick + 5
-	var c := OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21))
+	var c: Dictionary = OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21))[0]
 	assert_eq(c, Commands.move(0, [3], Vector2i(21, 21)))
 	w.rail_ready_at[0] = w.tick
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21)).type, "rail", "ready exactly now")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21))[0].type, "rail", "ready exactly now")
 
 
 func test_rail_trait_inactive_falls_back_to_move() -> void:
 	var w := _rail_world(false)
-	var c := OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21))
+	var c: Dictionary = OrderLogic.order_for_right_click(w, 0, [3], 2, Vector2i(21, 21))[0]
 	assert_eq(c, Commands.move(0, [3], Vector2i(21, 21)))
 
 
 func test_rail_without_unit_near_another_station_moves() -> void:
 	var w := _rail_world()
-	var c := OrderLogic.order_for_right_click(w, 0, [4], 2, Vector2i(21, 21))
+	var c: Dictionary = OrderLogic.order_for_right_click(w, 0, [4], 2, Vector2i(21, 21))[0]
 	assert_eq(c, Commands.move(0, [4], Vector2i(21, 21)))
 	# A unit near the clicked station itself does not count (needs a *different* station).
 	var near_dest := w.spawn_unit(0, "militia", Vector2i(24, 20))  # id 5
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [near_dest.id], 2, Vector2i(21, 21)).type, "move")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [near_dest.id], 2, Vector2i(21, 21))[0].type, "move")
 	# Clicking the hub from beside the enclave rails the other way.
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [near_dest.id], 1, Vector2i(3, 3)), Commands.rail(0, [5], 1))
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [near_dest.id], 1, Vector2i(3, 3))[0], Commands.rail(0, [5], 1))
 
 
 func test_rail_range_boundary_and_non_station_target() -> void:
 	var w := _rail_world()
 	var edge := w.spawn_unit(0, "militia", Vector2i(7, 3))  # id 5: 3 tiles east of hub (x 2..4)
 	var out := w.spawn_unit(0, "militia", Vector2i(8, 3))  # id 6: 4 tiles
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [edge.id], 2, Vector2i(21, 21)).type, "rail")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [out.id], 2, Vector2i(21, 21)).type, "move")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [edge.id], 2, Vector2i(21, 21))[0].type, "rail")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [out.id], 2, Vector2i(21, 21))[0].type, "move")
 	var barracks := w.spawn_building(0, "barracks", Vector2i(30, 2))
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], barracks.id, Vector2i(31, 3)).type, "move", "barracks is no station")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], barracks.id, Vector2i(31, 3))[0].type, "move", "barracks is no station")
 	var neutral := w.spawn_building(-1, "dam_wardens", Vector2i(30, 30))
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], neutral.id, Vector2i(31, 31)).type, "move", "neutral enclave is no station")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], neutral.id, Vector2i(31, 31))[0].type, "move", "neutral enclave is no station")
 
 
 func test_right_click_guard_attacks_but_enclaves_are_never_attacked() -> void:
@@ -66,10 +69,10 @@ func test_right_click_guard_attacks_but_enclaves_are_never_attacked() -> void:
 	var en := w.spawn_building(-1, "signal_keepers", Vector2i(30, 30))
 	var guard := w.spawn_unit(-1, "warden", Vector2i(29, 30))
 	w.make_guard(guard, en)
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], guard.id, Vector2i(29, 30)), Commands.attack(0, [3], guard.id))
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], en.id, Vector2i(31, 31)).type, "move")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], guard.id, Vector2i(29, 30))[0], Commands.attack(0, [3], guard.id))
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], en.id, Vector2i(31, 31))[0].type, "move")
 	var foe := w.spawn_building(1, "foundry_children", Vector2i(30, 10))
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], foe.id, Vector2i(31, 11)).type, "move", "enemy enclave is invulnerable")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], foe.id, Vector2i(31, 11))[0].type, "move", "enemy enclave is invulnerable")
 
 
 # --- selection -----------------------------------------------------------------

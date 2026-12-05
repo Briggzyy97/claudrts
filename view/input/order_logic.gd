@@ -160,24 +160,36 @@ static func right_click_target(world: World, ground: Vector2, viewer: int = -1) 
 	return entity_at(world, ground, 700, [], -2, viewer)
 
 
-## Order for a right-click. `selection` is own units, or a single own building.
-static func order_for_right_click(world: World, player: int, selection: Array, clicked_id: int, tile: Vector2i) -> Dictionary:
+## Orders for a right-click: usually one command. `selection` is own units, or a single own
+## building. Clicking an own station with the Rail Link active splits the selection: units
+## that can board get a `rail` command, the rest the normal move/assist order.
+static func order_for_right_click(world: World, player: int, selection: Array, clicked_id: int, tile: Vector2i) -> Array:
 	if selection.is_empty():
-		return {}
+		return []
 	var first := world.get_entity(selection[0])
 	if first != null and first.kind == "building":
 		if selection.size() == 1 and first.owner == player and not Defs.building_def(first.type).get("trains", []).is_empty():
-			return Commands.rally(player, first.id, tile)
-		return {}
+			return [Commands.rally(player, first.id, tile)]
+		return []
+	var clicked: Entity = world.get_entity(clicked_id) if clicked_id >= 0 else null
+	var boarders := rail_boarders(world, player, selection, clicked)
+	if boarders.is_empty():
+		return [_unit_order(world, player, selection, clicked, clicked_id, tile)]
+	var out: Array = [Commands.rail(player, boarders, clicked_id)]
+	var rest: Array = selection.filter(func(id): return not boarders.has(id))
+	if not rest.is_empty():
+		out.append(_unit_order(world, player, rest, clicked, clicked_id, tile))
+	return out
+
+
+## Attack / gather / assist / move for a selection of units.
+static func _unit_order(world: World, player: int, selection: Array, clicked: Entity, clicked_id: int, tile: Vector2i) -> Dictionary:
 	var has_builder := false
 	for id in selection:
 		var u := world.get_entity(id)
 		if u != null and u.kind == "unit" and Defs.unit_def(u.type).get("builder", false):
 			has_builder = true
-	var clicked: Entity = world.get_entity(clicked_id) if clicked_id >= 0 else null
 	if clicked != null:
-		if rail_possible(world, player, selection, clicked):
-			return Commands.rail(player, selection, clicked_id)
 		if Combat.hostile(player, clicked):  # enemies and guards; never enclaves
 			return Commands.attack(player, selection, clicked_id)
 		if has_builder:
@@ -191,14 +203,16 @@ static func order_for_right_click(world: World, player: int, selection: Array, c
 	return Commands.move(player, selection, tile)
 
 
-## Rail Link right-click: `clicked` is an own station (complete Hub or enclave), the
-## player's Rail Link is active and off cooldown, and some selected own unit stands
-## within RAIL_RANGE of a *different* own station. Mirrors World._cmd_rail's checks.
-static func rail_possible(world: World, player: int, selection: Array, clicked: Entity) -> bool:
+## Rail Link right-click: `clicked` is an own station (complete Hub or enclave) and the
+## player's Rail Link is active and off cooldown. Returns the selected own units standing
+## within RAIL_RANGE of a *different* own station (selection order); [] if none can board.
+## Mirrors World._cmd_rail's checks.
+static func rail_boarders(world: World, player: int, selection: Array, clicked: Entity) -> Array:
+	var out: Array = []
 	if clicked == null or clicked.owner != player or not is_rail_station(clicked):
-		return false
+		return out
 	if not world.has_research(player, "trait_rail_clan") or world.tick < world.rail_ready_at[player]:
-		return false
+		return out
 	var stations: Array = []
 	for id in world.sorted_ids():
 		var b: Entity = world.entities[id]
@@ -210,8 +224,9 @@ static func rail_possible(world: World, player: int, selection: Array, clicked: 
 			continue
 		for st: Entity in stations:
 			if tiles_to_footprint(u.tile, st) <= Defs.RAIL_RANGE:
-				return true
-	return false
+				out.append(id)
+				break
+	return out
 
 
 static func is_rail_station(b: Entity) -> bool:

@@ -27,19 +27,19 @@ func test_entity_at_resource_and_building_footprint() -> void:
 
 
 func test_right_click_resource_is_gather() -> void:
-	var c := OrderLogic.order_for_right_click(_w(), 0, [1], 4, Vector2i(20, 20))
+	var c: Dictionary = OrderLogic.order_for_right_click(_w(), 0, [1], 4, Vector2i(20, 20))[0]
 	assert_eq(c.type, "gather")
 	assert_eq(c.target, 4)
 
 
 func test_right_click_ground_is_move() -> void:
-	var c := OrderLogic.order_for_right_click(_w(), 0, [1], -1, Vector2i(7, 8))
+	var c: Dictionary = OrderLogic.order_for_right_click(_w(), 0, [1], -1, Vector2i(7, 8))[0]
 	assert_eq(c.type, "move")
 	assert_eq(c.tile, Vector2i(7, 8))
 
 
 func test_right_click_without_selection_does_nothing() -> void:
-	assert_eq(OrderLogic.order_for_right_click(_w(), 0, [], -1, Vector2i(7, 8)), {})
+	assert_eq(OrderLogic.order_for_right_click(_w(), 0, [], -1, Vector2i(7, 8)), [])
 
 
 ## Resource at (20,20) with an own unit standing just west of it (tile 19) and an
@@ -60,7 +60,7 @@ func test_right_click_on_resource_tile_beats_nearer_unit() -> void:
 	assert_eq(OrderLogic.entity_at(w, g), 1, "click point inside the resource tile wins")
 	assert_eq(OrderLogic.entity_at(w, g, 700, ["resource"]), 1)
 	assert_eq(OrderLogic.right_click_target(w, g), 1)
-	var c := OrderLogic.order_for_right_click(w, 0, [2], OrderLogic.right_click_target(w, g), Vector2i(20, 20))
+	var c: Dictionary = OrderLogic.order_for_right_click(w, 0, [2], OrderLogic.right_click_target(w, g), Vector2i(20, 20))[0]
 	assert_eq(c.type, "gather")
 
 

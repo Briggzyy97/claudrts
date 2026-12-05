@@ -75,3 +75,18 @@ func test_neutral_enclave_is_not_a_dropoff() -> void:
 	assert_false(w.is_dropoff_for(en, "food"))
 	en.owner = 0
 	assert_true(w.is_dropoff_for(en, "food"))
+
+
+func test_starting_guards_are_spread_around_the_ring() -> void:
+	var w := MatchSetup.create(7)
+	var checked := 0
+	for id in w.sorted_ids():
+		var en: Entity = w.get_entity(id)
+		if en.kind != "building" or not Defs.building_def(en.type).get("enclave", false) or checked >= 3:
+			continue
+		checked += 1
+		var ring := MatchSetup._ring_tiles(w.map, en.tile, en.footprint)
+		var gs := w.entities.values().filter(func(u): return u.kind == "unit" and u.home_id == en.id)
+		gs.sort_custom(func(a, b): return a.id < b.id)
+		for i in gs.size():
+			assert_eq(gs[i].tile, ring[i * 3])

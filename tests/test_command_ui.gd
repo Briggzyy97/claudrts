@@ -28,13 +28,13 @@ func test_hub_card_trains_scavenger_and_cancel_when_queued() -> void:
 
 func test_right_click_enemy_is_attack_and_unfinished_is_assist() -> void:
 	var w := _w()
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 4, Vector2i(20, 20)).type, "attack")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], 5, Vector2i(10, 1)).type, "assist")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 5, Vector2i(10, 1)).type, "move")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 4, Vector2i(20, 20))[0].type, "attack")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], 5, Vector2i(10, 1))[0].type, "assist")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], 5, Vector2i(10, 1))[0].type, "move")
 
 
 func test_right_click_ground_with_building_is_rally() -> void:
-	assert_eq(OrderLogic.order_for_right_click(_w(), 0, [1], -1, Vector2i(9, 9)).type, "rally")
+	assert_eq(OrderLogic.order_for_right_click(_w(), 0, [1], -1, Vector2i(9, 9))[0].type, "rally")
 
 
 func test_control_groups_drop_dead() -> void:
@@ -89,21 +89,21 @@ func test_right_click_resource_farm_and_military_on_resource() -> void:
 	var w := _w()
 	var r := w.spawn_resource("scrap_heap", Vector2i(30, 30))
 	var farm := w.spawn_building(0, "farm", Vector2i(14, 14))
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], r.id, Vector2i(30, 30)).type, "gather")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], r.id, Vector2i(30, 30)).type, "move")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], farm.id, Vector2i(14, 14)).type, "gather")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], farm.id, Vector2i(14, 14)).type, "move")
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], 1, Vector2i(2, 2)).type, "move", "own complete hub")
-	var c := OrderLogic.order_for_right_click(w, 0, [2, 3], 4, Vector2i(20, 20))
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], r.id, Vector2i(30, 30))[0].type, "gather")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], r.id, Vector2i(30, 30))[0].type, "move")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], farm.id, Vector2i(14, 14))[0].type, "gather")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [3], farm.id, Vector2i(14, 14))[0].type, "move")
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [2], 1, Vector2i(2, 2))[0].type, "move", "own complete hub")
+	var c: Dictionary = OrderLogic.order_for_right_click(w, 0, [2, 3], 4, Vector2i(20, 20))[0]
 	assert_eq([c.type, c.target], ["attack", 4])
 
 
 func test_rally_only_for_training_building() -> void:
 	var w := _w()
-	var c := OrderLogic.order_for_right_click(w, 0, [1], -1, Vector2i(9, 9))
+	var c: Dictionary = OrderLogic.order_for_right_click(w, 0, [1], -1, Vector2i(9, 9))[0]
 	assert_eq([c.building, c.tile], [1, Vector2i(9, 9)])
 	var tower := w.spawn_building(0, "watchtower", Vector2i(14, 14))
-	assert_eq(OrderLogic.order_for_right_click(w, 0, [tower.id], -1, Vector2i(9, 9)), {})
+	assert_eq(OrderLogic.order_for_right_click(w, 0, [tower.id], -1, Vector2i(9, 9)), [])
 
 
 func test_right_click_target_ignores_hidden_enemy() -> void:

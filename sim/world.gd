@@ -16,14 +16,14 @@ var explored: Array = []
 var vis_version: int = 0
 var winner: int = -1  # -1 = none yet (or a draw)
 var defeated: Array[bool] = []
-# Per player: ids -> true of completed research. Only ever grows.
+# Per player: ids -> true of completed research. Trait research is revoked while its enclave is lost.
 var researched: Array = []
 # Per player: trait research id -> true once paid for (stays when the trait is suspended).
 var trait_paid: Array = []
 # Per player: first tick at which the Rail Clan transfer may be used again.
 var rail_ready_at: Array = []
 # Per-player cache of effect dicts in sorted-research-id order; rebuilt when the
-# player's researched count changes (research is never removed).
+# player's research version changes (grant/revoke).
 var _fx_cache: Array = []
 var _fx_version: Array = []  # per player; bumped on every grant/revoke
 var _fx_built: Array = []  # version each cache entry was built at
@@ -323,7 +323,7 @@ func _check_victory() -> void:
 
 func _apply_command(cmd: Dictionary) -> void:
 	var player = cmd.get("player", -1)
-	if typeof(player) != TYPE_INT:
+	if typeof(player) != TYPE_INT or player < 0 or player >= stock.size():
 		return
 	match cmd.get("type", ""):
 		"train":

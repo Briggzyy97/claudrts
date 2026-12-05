@@ -139,3 +139,16 @@ func test_guard_respawn_only_while_neutral() -> void:
 	_run(w2, 2500)
 	assert_eq(owned.guard_timer, 0)
 	assert_eq(w2.entities.values().filter(func(e): return e.kind == "unit").size(), 0)
+
+
+func test_presence_counts_at_the_diagonal_corner_of_the_capture_square() -> void:
+	var w := _w()
+	var en := _en(w)
+	w.spawn_unit(0, "militia", Vector2i(17, 17))  # 3 tiles diagonally from the footprint corner
+	_run(w, 5)
+	assert_eq(en.capture_progress, 5)
+	var far := _w()
+	var en2 := _en(far)
+	far.spawn_unit(0, "militia", Vector2i(16, 16))  # 4 tiles: outside
+	_run(far, 5)
+	assert_eq(en2.capture_progress, 0)

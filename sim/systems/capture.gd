@@ -17,14 +17,15 @@ static func update(world: World) -> void:
 		return
 	for id in world.sorted_ids():
 		var u: Entity = world.entities[id]
-		if u.kind != "unit":
-			continue
-		if u.owner < 0:
-			if guards.has(u.home_id):
-				guards[u.home_id] += 1
-			continue
-		for en: Entity in enclaves:
-			if _near(en, u.tile):
+		if u.kind == "unit" and u.owner < 0 and guards.has(u.home_id):
+			guards[u.home_id] += 1
+	# Centre-to-unit bound: the diagonal corner of the capture square is ~7.1 tiles from a 3x3
+	# centre, beyond the brief's (RADIUS + 3) = 6; 1.5x (RADIUS + footprint) covers it.
+	var reach := (Defs.CAPTURE_RADIUS + 3) * Fx.SCALE * 3 / 2
+	for en: Entity in enclaves:
+		for id in world.grid.query(en.pos, reach):
+			var u: Entity = world.entities.get(id, null)
+			if u != null and u.kind == "unit" and u.owner >= 0 and _near(en, u.tile):
 				present[en.id][u.owner] = true
 	for en: Entity in enclaves:
 		_capture(world, en, guards[en.id], present[en.id])
@@ -97,6 +98,11 @@ static func _respawn(world: World, en: Entity, guards: int) -> void:
 ## First passable ring tile (ascending y, x) with no unit on it.
 static func _free_ring_tile(world: World, en: Entity) -> Vector2i:
 	var f := en.footprint
+	var occupied := {}
+	for id in world.sorted_ids():
+		var u: Entity = world.entities[id]
+		if u.kind == "unit":
+			occupied[u.tile] = true
 	for y in range(en.tile.y - 1, en.tile.y + f + 1):
 		for x in range(en.tile.x - 1, en.tile.x + f + 1):
 			if x != en.tile.x - 1 and x != en.tile.x + f and y != en.tile.y - 1 and y != en.tile.y + f:
@@ -104,12 +110,6 @@ static func _free_ring_tile(world: World, en: Entity) -> Vector2i:
 			var c := Vector2i(x, y)
 			if not world.map.is_passable(c):
 				continue
-			var taken := false
-			for id in world.sorted_ids():
-				var u: Entity = world.entities[id]
-				if u.kind == "unit" and u.tile == c:
-					taken = true
-					break
-			if not taken:
+			if not occupied.has(c):
 				return c
 	return Vector2i(-1, -1)
