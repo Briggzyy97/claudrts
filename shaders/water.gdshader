@@ -4,8 +4,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 // (0 at a land edge .. 1 at >= 2 tiles from land). No screen/depth textures.
 #include "res://shaders/fogged.gdshaderinc"
 
-uniform vec3 shallow_color : source_color = vec3(0.3098, 0.6549, 0.7098); // #4fa7b5
-uniform vec3 deep_color : source_color = vec3(0.1137, 0.3529, 0.4510);    // #1d5a73
+uniform vec3 shallow_color : source_color = vec3(0.20, 0.42, 0.43);
+uniform vec3 deep_color : source_color = vec3(0.07, 0.20, 0.26);
 const float AMP = 0.02;
 
 varying float v_shore;
@@ -32,19 +32,19 @@ void vertex() {
 
 void fragment() {
 	float shore = clamp(v_shore, 0.0, 1.0);
-	vec3 base = mix(shallow_color, deep_color, smoothstep(0.0, 1.0, shore));
+	vec3 base = mix(shallow_color, deep_color, smoothstep(0.0, 0.6, shore));
 	// Foam: a solid rim plus stripes that drift toward the bank.
-	float stripe = step(0.5, fract(shore * 7.0 - TIME * 0.35 + fog_value_noise(v_world.xz * 1.5) * 0.6));
-	float band = 1.0 - smoothstep(0.06, 0.15, shore);
-	float foam = clamp(band * stripe + (1.0 - smoothstep(0.0, 0.05, shore)) * 0.6, 0.0, 1.0);
+	float stripe = step(0.6, fract(shore * 9.0 - TIME * 0.35 + fog_value_noise(v_world.xz * 1.5) * 0.6));
+	float band = 1.0 - smoothstep(0.08, 0.12, shore);
+	float foam = clamp(band * stripe + (1.0 - smoothstep(0.03, 0.04, shore)), 0.0, 1.0);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	base = mix(base, vec3(0.55, 0.65, 0.65), foam * 0.8);
-	base = mix(base, vec3(0.3, 0.5, 0.6), fres * 0.4);
+	base = mix(base, vec3(0.55, 0.65, 0.65), foam * 0.6);
+	base = mix(base, vec3(0.2, 0.32, 0.38), fres * 0.2);
 	float f = fog_at(v_world.xz);
 	ALBEDO = fog_apply(base, f);
 	ROUGHNESS = 0.15;
 	METALLIC = 0.0;
-	SPECULAR = 0.8 * fog_brightness(f);
+	SPECULAR = 0.35 * fog_brightness(f);
 	EMISSION = fog_uncharted_emission(f, v_world.xz);
 	ALPHA = mix(0.88, 1.0, max(shore, foam));
 	FOG = fog_haze(VERTEX, f);
