@@ -19,6 +19,9 @@ var world: World
 
 var command_card: CommandCard.View
 var minimap: Minimap
+var alerts := AlertLog.new()
+var _alert_banner: Label
+var _alert_until_ms := 0
 var capture_bars: CaptureBars
 var _place_hint: Label
 var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
@@ -164,6 +167,7 @@ func _sync_view() -> void:
 	capture_bars.sync(world, entity_view, local_player)
 	selection_panel.show_selection(world, local_player, selection.selected)
 	command_card.show_buttons(selection.current_buttons(), world.stock[local_player])
+	_sync_alerts()
 	_place_hint.visible = placement.active() or selection.attack_move_mode
 	if selection.attack_move_mode and not placement.active():
 		_place_hint.text = "Attack-move — left-click a destination   Shift: keep   Esc / right-click: cancel"
@@ -174,6 +178,25 @@ func _sync_view() -> void:
 		var state := "" if placement.valid else "  ·  can't build here"
 		_place_hint.text = "Placing %s%s   —   Left-click: place   Shift: keep placing   Right-click / Esc: cancel" % [
 				UiStyle.display_name(placement.type), state]
+
+
+## Raises under-attack alerts from hp changes: banner (3 s, newest replaces) + minimap ping.
+func _sync_alerts() -> void:
+	for a in alerts.update(world, local_player, world.tick):
+		_alert_banner.text = AlertLog.banner_text(a.kind)
+		_alert_banner.visible = true
+		_alert_until_ms = Time.get_ticks_msec() + 3000
+		minimap.ping(Vector2(a.tile) + Vector2(0.5, 0.5))
+	if _alert_banner.visible and Time.get_ticks_msec() >= _alert_until_ms:
+		_alert_banner.visible = false
+
+
+## Centres the camera on the latest alert (Space). No-op when none yet.
+func jump_to_alert() -> void:
+	if alerts.latest.is_empty():
+		return
+	var t: Vector2i = alerts.latest.tile
+	camera.look_at_ground(Vector3(t.x + 0.5, 0.0, t.y + 0.5))
 
 
 ## Bottom bar (selection panel left, command card right) and end overlay.
@@ -198,6 +221,17 @@ func _build_ui() -> void:
 	_place_hint.offset_bottom = bottom_bar.offset_top - 8
 	_place_hint.visible = false
 	$Ui.add_child(_place_hint)
+	_alert_banner = UiStyle.label("", 22, Color(1.0, 0.4, 0.35))
+	_alert_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_alert_banner.add_theme_constant_override("outline_size", 5)
+	_alert_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_alert_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_alert_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_alert_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_alert_banner.offset_top = 56
+	_alert_banner.offset_bottom = 90
+	_alert_banner.visible = false
+	$Ui.add_child(_alert_banner)
 	_build_minimap()
 	$Ui.move_child(end_overlay, -1)
 	end_overlay.world = world

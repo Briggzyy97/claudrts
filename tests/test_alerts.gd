@@ -1,0 +1,100 @@
+extends TestCase
+## Under-attack alert derivation (AlertLog) against real World damage.
+
+
+func _w() -> World:
+	return World.new(GameMap.new(80), 2)
+
+
+func _hit(w: World, victim: Entity, attacker_tile: Vector2i) -> void:
+	var m := w.spawn_unit(1, "militia", attacker_tile)
+	w.step([Commands.attack(1, [m.id], victim.id)])
+	for i in 80:
+		w.step([])
+		if victim.hp < victim.max_hp:
+			break
+
+
+func test_own_unit_damage_alerts_once_with_tile_and_kind() -> void:
+	var w := _w()
+	var s := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var log := AlertLog.new()
+	assert_eq(log.update(w, 0, w.tick).size(), 0)
+	_hit(w, s, Vector2i(11, 10))
+	assert_true(s.hp < s.max_hp, "real damage dealt")
+	var a := log.update(w, 0, w.tick)
+	assert_eq(a.size(), 1)
+	assert_eq(a[0].kind, "unit")
+	assert_eq(a[0].tile, Vector2i(10, 10))
+	assert_eq(log.latest.tile, Vector2i(10, 10))
+	assert_eq(AlertLog.banner_text("unit"), "Your units are under attack")
+
+
+func test_building_alert_kind() -> void:
+	var w := _w()
+	var b := w.spawn_building(0, "barracks", Vector2i(10, 10))
+	var log := AlertLog.new()
+	log.update(w, 0, w.tick)
+	_hit(w, b, Vector2i(14, 10))
+	var a := log.update(w, 0, w.tick)
+	assert_eq(a.size(), 1)
+	assert_eq(a[0].kind, "building")
+	assert_eq(a[0].tile, Vector2i(10, 10))
+	assert_eq(AlertLog.banner_text("building"), "Your base is under attack")
+
+
+func test_nearby_damage_within_window_throttled_then_allowed_after() -> void:
+	var w := _w()
+	var s1 := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var s2 := w.spawn_unit(0, "scavenger", Vector2i(17, 14))  # Chebyshev 7
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	s1.hp -= 3
+	assert_eq(log.update(w, 0, 10).size(), 1)
+	s2.hp -= 3
+	assert_eq(log.update(w, 0, 100).size(), 0, "within 8 tiles and 10 s")
+	s2.hp -= 3
+	assert_eq(log.update(w, 0, 215).size(), 1, "after the 200-tick window")
+
+
+func test_far_damage_alerts_again() -> void:
+	var w := _w()
+	var s1 := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var s2 := w.spawn_unit(0, "scavenger", Vector2i(19, 10))  # Chebyshev 9
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	s1.hp -= 3
+	assert_eq(log.update(w, 0, 10).size(), 1)
+	s2.hp -= 3
+	var a := log.update(w, 0, 20)
+	assert_eq(a.size(), 1)
+	assert_eq(log.latest.tile, Vector2i(19, 10))
+
+
+func test_enemy_and_neutral_damage_never_alerts() -> void:
+	var w := _w()
+	var e := w.spawn_unit(1, "scavenger", Vector2i(30, 30))
+	var r := w.spawn_resource("scrap_heap", Vector2i(40, 40))
+	w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	e.hp -= 5
+	r.hp -= 1
+	assert_eq(log.update(w, 0, 10).size(), 0)
+	assert_eq(log.latest, {})
+
+
+func test_healing_and_friendly_fire_and_removal_do_not_alert() -> void:
+	var w := _w()
+	var s := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var f := w.spawn_unit(0, "militia", Vector2i(12, 10))
+	var log := AlertLog.new()
+	s.hp -= 4
+	log.update(w, 0, 0)  # first sight: baseline already damaged, no alert
+	s.hp += 3
+	assert_eq(log.update(w, 0, 10).size(), 0, "heal")
+	s.hp -= 1
+	s.last_attacker = f.id  # own unit as attacker is not hostile
+	assert_eq(log.update(w, 0, 20).size(), 0, "own attacker")
+	w.remove_entity(s.id)
+	assert_eq(log.update(w, 0, 30).size(), 0, "removed")

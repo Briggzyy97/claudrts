@@ -123,6 +123,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_group_ms = now
 		get_viewport().set_input_as_handled()
 		return
+	if code == KEY_SPACE and not k.ctrl_pressed and not k.alt_pressed and not k.meta_pressed:
+		game.jump_to_alert()
+		get_viewport().set_input_as_handled()
+		return
 	if code == KEY_PERIOD and not k.alt_pressed and not k.shift_pressed:
 		select_idle(k.ctrl_pressed or k.meta_pressed)
 		get_viewport().set_input_as_handled()
