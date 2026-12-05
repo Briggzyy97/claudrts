@@ -42,7 +42,7 @@ func show_selection(world: World, player: int, ids: Array) -> void:
 static func _signature(ents: Array) -> String:
 	var parts: Array = []
 	for e in ents:
-		parts.append("%d:%s:%s:%s" % [e.id, e.type, str(e.complete), ",".join(e.queue)])
+		parts.append("%d:%s:%d:%s:%s" % [e.id, e.type, e.owner, str(e.complete), ",".join(e.queue)])
 	return ",".join(parts)
 
 
@@ -65,10 +65,83 @@ func _rebuild(world: World, player: int, ents: Array) -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(UiStyle.label("Nothing selected — click a unit or building, or drag to box-select", 15, UiStyle.TEXT_DIM))
 		_root.add_child(c)
+	elif ents.size() == 1 and OrderLogic.is_enclave(ents[0]):
+		_build_enclave(player, ents[0])
 	elif ents.size() == 1:
 		_build_single(world, player, ents[0])
 	else:
 		_build_multi(ents)
+
+
+## Enclave: name, owner, trait name + what it does, live status (no hp: invulnerable);
+## owned ones also show their research / training queue.
+func _build_enclave(player: int, e: Entity) -> void:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	_root.add_child(row)
+	row.add_child(_portrait(e, PORTRAIT, 26))
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 3)
+	col.custom_minimum_size = Vector2(330, 0)
+	row.add_child(col)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 12)
+	head.add_child(UiStyle.label(UiStyle.display_name(e.type), 22, UiStyle.ACCENT))
+	var owner_col: Color = UiStyle.TEAM_COLORS[e.owner].lightened(0.35) if e.owner >= 0 and e.owner < UiStyle.TEAM_COLORS.size() else UiStyle.TEXT_DIM
+	var who := UiStyle.label(owner_text(player, e.owner), 15, owner_col)
+	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(who)
+	col.add_child(head)
+	col.add_child(UiStyle.label("Enclave · " + _trait_name(e.type), 15, UiStyle.RESEARCH.lightened(0.3)))
+	var fx := UiStyle.label(CommandCard.trait_text(_trait_id(e.type)), 14, UiStyle.TEXT_DIM)
+	fx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fx.custom_minimum_size = Vector2(330, 0)
+	col.add_child(fx)
+	_status = UiStyle.label("", 16)
+	col.add_child(_status)
+	if e.owner == player and _has_queue(e.type):
+		row.add_child(_queue_column(e))
+
+
+static func _trait_id(type: String) -> String:
+	return "trait_" + type
+
+
+static func _trait_name(type: String) -> String:
+	return UiStyle.display_name(_trait_id(type))
+
+
+## Live status of an enclave: guards first, then capture progress, then ownership
+## and (for the viewer's own enclaves) whether its trait is active.
+static func enclave_status(world: World, player: int, e: Entity) -> String:
+	var guards := 0
+	for id in world.sorted_ids():
+		var g: Entity = world.entities[id]
+		if g.kind == "unit" and g.owner < 0 and g.home_id == e.id:
+			guards += 1
+	if guards > 0:
+		return "Guarded (%d)" % guards
+	if e.capture_progress > 0:
+		return "Capturing · %d%%" % (100 * e.capture_progress / Defs.CAPTURE_TICKS)
+	if e.owner < 0:
+		return "Unguarded"
+	if e.owner == player:
+		var tid := _trait_id(e.type)
+		if world.has_research(player, tid):
+			return "Trait active"
+		if world.trait_paid[player].has(tid):
+			return "Trait suspended"
+	return "Owned"
+
+
+## "Neutral", "Player 1 (you)", "Player 2".
+static func owner_text(viewer: int, owner: int) -> String:
+	if owner < 0:
+		return "Neutral"
+	return "Player %d%s" % [owner + 1, " (you)" if owner == viewer else ""]
 
 
 func _build_single(_world: World, _player: int, e: Entity) -> void:
@@ -196,6 +269,15 @@ func _refresh_single(world: World, player: int, e: Entity) -> void:
 
 
 static func _status_text(world: World, player: int, e: Entity) -> String:
+	if OrderLogic.is_enclave(e):
+		var st := enclave_status(world, player, e)
+		if e.owner != player or e.queue.is_empty():
+			return st
+		return st + " · " + _entity_status(world, player, e)
+	return _entity_status(world, player, e)
+
+
+static func _entity_status(world: World, player: int, e: Entity) -> String:
 	var who := "" if e.owner == player else ("Enemy · " if e.owner >= 0 else "")
 	if e.kind == "resource":
 		return "%d remaining" % e.amount

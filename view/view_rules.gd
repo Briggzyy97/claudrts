@@ -31,8 +31,10 @@ static func fog_value(world: World, player: int, t: Vector2i) -> int:
 	return FOG_UNEXPLORED
 
 
-## Selected entities, or damaged non-resources.
+## Selected entities, or damaged non-resources. Never enclaves (invulnerable).
 static func show_health_bar(e: Entity, selected: bool) -> bool:
+	if e.kind == "building" and Defs.building_def(e.type).get("invulnerable", false):
+		return false
 	if selected:
 		return true
 	return e.kind != "resource" and e.hp < e.max_hp
@@ -56,3 +58,26 @@ static func fog_bytes(world: World, player: int, out: PackedByteArray) -> void:
 			out[i] = FOG_EXPLORED
 		else:
 			out[i] = FOG_UNEXPLORED
+
+
+
+## Capture progress of an enclave as 0..1 (0 for anything else).
+static func capture_ratio(e: Entity) -> float:
+	if e.kind != "building" or not Defs.building_def(e.type).get("enclave", false):
+		return 0.0
+	return clampf(float(e.capture_progress) / float(Defs.CAPTURE_TICKS), 0.0, 1.0)
+
+
+## Capture bar over an enclave: progress > 0 and the player owns it or can currently
+## see one of its tiles (no capture news from explored-but-fogged ground).
+static func show_capture_bar(world: World, player: int, e: Entity) -> bool:
+	if capture_ratio(e) <= 0.0:
+		return false
+	if e.owner == player and player >= 0:
+		return true
+	var size := maxi(e.footprint, 1)
+	for dy in size:
+		for dx in size:
+			if world.is_visible(player, e.tile + Vector2i(dx, dy)):
+				return true
+	return false

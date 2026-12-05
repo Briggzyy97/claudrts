@@ -103,9 +103,20 @@ static func left_click_unit(world: World, player: int, ground: Vector2) -> int:
 
 
 ## Left-click pick: `player`'s own unit or building (a click inside a building's
-## footprint picks the building).
+## footprint picks the building); failing that, an enclave of any owner the player
+## can see (a read-only info selection when it isn't theirs).
 static func left_click_pick(world: World, player: int, ground: Vector2) -> int:
-	return entity_at(world, ground, 700, ["unit", "building"], player, player)
+	var own := entity_at(world, ground, 700, ["unit", "building"], player, player)
+	if own >= 0:
+		return own
+	var b := entity_at(world, ground, 700, ["building"], -2, player)
+	if b >= 0 and is_enclave(world.get_entity(b)):
+		return b
+	return -1
+
+
+static func is_enclave(e: Entity) -> bool:
+	return e != null and e.kind == "building" and bool(Defs.building_def(e.type).get("enclave", false))
 
 
 ## New selection after picking `picked` ids. A selection is either own units or own
@@ -120,7 +131,7 @@ static func merge_selection(world: World, current: Array, picked: Array, additiv
 	if first.kind == "building":
 		# Shift-click adds buildings of the same type; anything else replaces.
 		var cur := world.get_entity(current[0]) if not current.is_empty() else null
-		if cur == null or cur.kind != "building" or cur.type != first.type:
+		if cur == null or cur.kind != "building" or cur.type != first.type or cur.owner != first.owner:
 			return picked.duplicate()
 		var merged: Array = current.duplicate()
 		for id in picked:
@@ -165,7 +176,9 @@ static func order_for_right_click(world: World, player: int, selection: Array, c
 			has_builder = true
 	var clicked: Entity = world.get_entity(clicked_id) if clicked_id >= 0 else null
 	if clicked != null:
-		if clicked.kind != "resource" and clicked.owner >= 0 and clicked.owner != player:
+		if rail_possible(world, player, selection, clicked):
+			return Commands.rail(player, selection, clicked_id)
+		if Combat.hostile(player, clicked):  # enemies and guards; never enclaves
 			return Commands.attack(player, selection, clicked_id)
 		if has_builder:
 			if clicked.kind == "resource":
@@ -176,3 +189,38 @@ static func order_for_right_click(world: World, player: int, selection: Array, c
 				if clicked.type == "farm":
 					return Commands.gather(player, selection, clicked_id)
 	return Commands.move(player, selection, tile)
+
+
+## Rail Link right-click: `clicked` is an own station (complete Hub or enclave), the
+## player's Rail Link is active and off cooldown, and some selected own unit stands
+## within RAIL_RANGE of a *different* own station. Mirrors World._cmd_rail's checks.
+static func rail_possible(world: World, player: int, selection: Array, clicked: Entity) -> bool:
+	if clicked == null or clicked.owner != player or not is_rail_station(clicked):
+		return false
+	if not world.has_research(player, "trait_rail_clan") or world.tick < world.rail_ready_at[player]:
+		return false
+	var stations: Array = []
+	for id in world.sorted_ids():
+		var b: Entity = world.entities[id]
+		if b.id != clicked.id and b.owner == player and is_rail_station(b):
+			stations.append(b)
+	for id in selection:
+		var u := world.get_entity(id)
+		if u == null or u.kind != "unit" or u.owner != player:
+			continue
+		for st: Entity in stations:
+			if tiles_to_footprint(u.tile, st) <= Defs.RAIL_RANGE:
+				return true
+	return false
+
+
+static func is_rail_station(b: Entity) -> bool:
+	return b.kind == "building" and b.complete and (b.type == "hub" or is_enclave(b))
+
+
+## Chebyshev distance (tiles) from tile `t` to building `b`'s footprint (0 inside).
+static func tiles_to_footprint(t: Vector2i, b: Entity) -> int:
+	var f := maxi(b.footprint, 1)
+	var dx := maxi(maxi(b.tile.x - t.x, t.x - (b.tile.x + f - 1)), 0)
+	var dy := maxi(maxi(b.tile.y - t.y, t.y - (b.tile.y + f - 1)), 0)
+	return maxi(dx, dy)

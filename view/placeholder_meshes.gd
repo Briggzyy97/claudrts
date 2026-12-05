@@ -12,12 +12,19 @@ const SOIL := Color("#6b4a2e")
 const CROP := Color("#6aa83e")
 const WOOD := Color("#6d4c32")
 const METAL := Color("#4a4d52")
+const STONE := Color("#a39d90")
+const BONE := Color("#e6dcc0")
+const WATER := Color("#3f86b8")
+const EMBER := Color("#ff8a2a")
+const HIDE := Color("#8a6a4a")
 
 ## Top of each mesh (metres), used to place health bars.
 const HEIGHTS := {
 	"hub": 2.95, "shelter": 0.95, "farm": 0.45, "scrapyard": 1.1, "fuel_depot": 1.45,
 	"barracks": 2.05, "watchtower": 3.25, "wall": 0.85,
 	"workshop": 2.15, "scavenger": 1.0, "militia": 1.1, "crossbow": 1.0,
+	"rail_clan": 1.95, "signal_keepers": 4.05, "dam_wardens": 1.35, "bone_riders": 2.0,
+	"foundry_children": 3.45, "warden": 1.15, "sentinel": 1.05, "bone_rider": 1.5, "war_rig": 1.2,
 }
 
 var _v := PackedVector3Array()
@@ -38,6 +45,13 @@ func box(center: Vector3, size: Vector3, col: Color) -> void:
 	var b := BoxMesh.new()
 	b.size = size
 	prim(b, Transform3D(Basis(), center), col)
+
+
+## Box rotated by `euler` (radians, YXZ order) about its centre.
+func rbox(center: Vector3, size: Vector3, euler: Vector3, col: Color) -> void:
+	var b := BoxMesh.new()
+	b.size = size
+	prim(b, Transform3D(Basis.from_euler(euler), center), col)
 
 
 func prim(p: PrimitiveMesh, xform: Transform3D, col: Color) -> void:
@@ -109,6 +123,41 @@ static func build(type: String) -> Mesh:
 			m.box(Vector3(0, 0.92, 0.02), Vector3(0.4, 0.14, 0.44), team(0.6))  # hood
 			m.box(Vector3(-0.27, 0.62, -0.32), Vector3(0.07, 0.07, 1.0), plain(WOOD))  # long stock
 			m.box(Vector3(-0.27, 0.64, -0.74), Vector3(0.66, 0.05, 0.06), plain(METAL))  # bow
+		"warden":  # guard infantry: stone-grey body, gold (team) helmet, tower shield, spear
+			m.prim(_capsule(0.31, 1.02), _at(Vector3(0, 0.51, 0)), plain(STONE.darkened(0.15)))
+			m.box(Vector3(0, 0.98, 0), Vector3(0.5, 0.22, 0.5), team(0.95))  # helmet
+			m.box(Vector3(0, 1.12, 0), Vector3(0.12, 0.1, 0.4), team(1.1))  # crest
+			m.box(Vector3(0.3, 0.55, -0.14), Vector3(0.1, 0.62, 0.42), team(0.8))  # tower shield
+			m.box(Vector3(-0.3, 0.75, -0.25), Vector3(0.07, 0.07, 1.1), plain(WOOD))  # spear
+			m.box(Vector3(-0.3, 0.75, -0.84), Vector3(0.1, 0.1, 0.16), plain(METAL))
+		"sentinel":  # guard ranged: stone-grey body, gold hood, long gold-tipped bow
+			m.prim(_capsule(0.26, 0.96), _at(Vector3(0, 0.48, 0)), plain(STONE.darkened(0.15)))
+			m.box(Vector3(0, 0.92, 0.02), Vector3(0.42, 0.16, 0.46), team(0.85))  # hood
+			m.box(Vector3(0, 0.55, 0.22), Vector3(0.44, 0.5, 0.08), team(0.65))  # cape
+			m.box(Vector3(-0.27, 0.62, -0.32), Vector3(0.07, 0.07, 1.0), plain(WOOD))
+			m.box(Vector3(-0.27, 0.64, -0.74), Vector3(0.74, 0.06, 0.07), team(1.0))  # bow
+		"bone_rider":  # rider on a horned beast
+			m.prim(_capsule(0.27, 1.25), Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)), Vector3(0, 0.6, 0.05)), plain(HIDE))
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					m.box(Vector3(0.16 * sx, 0.2, 0.36 * sz + 0.05), Vector3(0.1, 0.4, 0.1), plain(HIDE.darkened(0.35)))
+			m.box(Vector3(0, 0.74, -0.62), Vector3(0.26, 0.26, 0.34), plain(BONE))  # skull head
+			for sx in [-1.0, 1.0]:
+				m.rbox(Vector3(0.17 * sx, 0.92, -0.6), Vector3(0.06, 0.3, 0.06), Vector3(0.3, 0, -0.6 * sx), plain(BONE))
+			m.box(Vector3(0, 0.84, 0.08), Vector3(0.5, 0.06, 0.5), team(0.6))  # saddle cloth
+			m.prim(_capsule(0.17, 0.62), _at(Vector3(0, 1.1, 0.1)), team())  # rider
+			m.box(Vector3(0, 1.42, 0.1), Vector3(0.26, 0.12, 0.26), team(0.55))
+			m.box(Vector3(0.24, 1.05, -0.35), Vector3(0.05, 0.05, 1.1), plain(BONE.darkened(0.2)))  # lance
+		"war_rig":  # boxy tracked rig with a ram blade
+			for sx in [-1.0, 1.0]:
+				m.box(Vector3(0.42 * sx, 0.22, 0), Vector3(0.26, 0.44, 1.35), plain(DARK))
+				for z in [-0.45, 0.0, 0.45]:
+					m.prim(_cylinder(0.16, 0.28, 8), Transform3D(Basis.from_euler(Vector3(0, 0, PI / 2)), Vector3(0.42 * sx, 0.18, z)), plain(METAL))
+			m.box(Vector3(0, 0.56, 0.05), Vector3(0.66, 0.38, 1.15), team(0.95))  # hull
+			m.box(Vector3(0, 0.9, 0.22), Vector3(0.52, 0.32, 0.5), team(0.7))  # cab
+			m.box(Vector3(0, 0.92, -0.04), Vector3(0.46, 0.14, 0.03), plain(DARK))  # slit
+			m.rbox(Vector3(0, 0.42, -0.76), Vector3(0.98, 0.42, 0.1), Vector3(-0.35, 0, 0), plain(METAL))  # ram
+			m.prim(_cylinder(0.07, 0.6, 6), _at(Vector3(0.22, 1.05, 0.55)), plain(METAL))  # exhaust
 		# --- buildings ---------------------------------------------------
 		"hub":
 			m.box(Vector3(0, 0.05, 0), Vector3(2.95, 0.1, 2.95), plain(CONCRETE))
@@ -183,6 +232,92 @@ static func build(type: String) -> Mesh:
 		"wall":
 			m.box(Vector3(0, 0.38, 0), Vector3(0.96, 0.76, 0.96), plain(CONCRETE))
 			m.box(Vector3(0, 0.8, 0), Vector3(0.98, 0.1, 0.98), team())
+		# --- enclaves (team parts: neutral gold until owned) ---------------
+		"rail_clan":  # station platform beside a rail segment, under a canopy
+			m.box(Vector3(0, 0.05, 0), Vector3(2.95, 0.1, 2.95), plain(STONE))
+			m.box(Vector3(0, 0.27, -0.7), Vector3(2.85, 0.38, 1.35), plain(CONCRETE))  # platform
+			m.box(Vector3(0, 0.47, -0.05), Vector3(2.85, 0.04, 0.1), team(1.1))  # edge stripe
+			m.box(Vector3(0, 0.13, 0.8), Vector3(2.95, 0.08, 1.05), plain(DARK.lightened(0.15)))  # ballast
+			for i in 8:
+				m.box(Vector3(-1.29 + 0.37 * i, 0.19, 0.8), Vector3(0.14, 0.05, 0.95), plain(WOOD))  # sleepers
+			for z in [0.56, 1.04]:
+				m.box(Vector3(0, 0.25, z), Vector3(2.95, 0.08, 0.07), plain(METAL))  # rails
+			m.box(Vector3(0.55, 0.47, 0.8), Vector3(1.0, 0.36, 0.62), team(0.65))  # rail cart
+			m.box(Vector3(0.55, 0.68, 0.8), Vector3(0.8, 0.06, 0.5), plain(RUST))
+			for x in [-1.15, 1.15]:
+				m.box(Vector3(x, 1.1, -0.2), Vector3(0.12, 1.3, 0.12), plain(METAL))  # canopy posts
+			m.box(Vector3(0, 1.8, -0.6), Vector3(2.7, 0.12, 1.55), team(0.9))  # canopy
+			m.box(Vector3(-0.7, 0.85, -0.95), Vector3(0.9, 0.78, 0.7), team(0.7))  # booth
+			m.box(Vector3(-0.7, 0.8, -0.59), Vector3(0.5, 0.3, 0.03), plain(DARK))
+		"signal_keepers":  # lattice mast with dish and beacon beside a radio hut
+			m.box(Vector3(0, 0.05, 0), Vector3(2.95, 0.1, 2.95), plain(STONE))
+			m.box(Vector3(-0.75, 0.45, 0.65), Vector3(1.2, 0.7, 1.0), plain(CONCRETE))  # hut
+			m.box(Vector3(-0.75, 0.86, 0.65), Vector3(1.35, 0.12, 1.15), team(0.8))  # roof
+			m.box(Vector3(0.45, 0.3, -0.35), Vector3(0.8, 0.4, 0.8), plain(CONCRETE))  # footing
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					m.rbox(Vector3(0.45 + 0.16 * sx, 2.0, -0.35 + 0.16 * sz), Vector3(0.08, 3.4, 0.08),
+							Vector3(0.05 * sz, 0, -0.05 * sx), plain(METAL))  # tapering legs
+			for k in 5:
+				var y := 0.8 + 0.65 * k
+				var w := 0.62 - 0.08 * k
+				m.box(Vector3(0.45, y, -0.35), Vector3(w, 0.06, w), team(0.9))  # lattice rings
+			m.prim(_cylinder(0.34, 0.07, 12), Transform3D(Basis.from_euler(Vector3(PI / 2 - 0.3, 0, 0)), Vector3(0.45, 2.9, -0.05)), plain(BONE))  # dish
+			m.box(Vector3(0.45, 3.82, -0.35), Vector3(0.32, 0.36, 0.32), team(1.2))  # beacon
+			m.box(Vector3(0.45, 4.0, -0.35), Vector3(0.06, 0.1, 0.06), plain(METAL))
+		"dam_wardens":  # dam wall holding back a raised reservoir, with sluice gates
+			m.box(Vector3(0, 0.05, 0), Vector3(2.95, 0.1, 2.95), plain(STONE))
+			for sx in [-1.0, 1.0]:
+				m.box(Vector3(1.38 * sx, 0.4, -0.85), Vector3(0.2, 0.7, 1.25), plain(STONE.darkened(0.1)))  # banks
+			m.box(Vector3(0, 0.62, -0.85), Vector3(2.6, 0.06, 1.25), plain(WATER))  # reservoir
+			m.box(Vector3(0, 0.5, 0), Vector3(2.95, 0.95, 0.6), plain(CONCRETE))  # wall
+			m.box(Vector3(0, 1.02, 0), Vector3(2.95, 0.1, 0.78), team(0.8))  # walkway
+			for x in [-0.5, 0.5]:
+				m.box(Vector3(x, 0.42, 0.31), Vector3(0.45, 0.62, 0.08), team(1.0))  # sluice gates
+				m.box(Vector3(x, 1.2, 0.0), Vector3(0.32, 0.28, 0.32), plain(METAL))  # winches
+				m.box(Vector3(x, 0.12, 0.95), Vector3(0.42, 0.04, 1.2), plain(WATER.lightened(0.15)))  # outflow
+			for x in [-1.25, 1.25]:
+				m.box(Vector3(x, 0.38, 0.42), Vector3(0.3, 0.66, 0.3), plain(STONE))  # buttresses
+		"bone_riders":  # fenced corral with a horn gate, bones and a hide tent
+			m.box(Vector3(0, 0.05, 0), Vector3(2.95, 0.1, 2.95), plain(SOIL))
+			for i in 5:
+				var a := -1.35 + 0.675 * i
+				for p in [Vector3(a, 0, -1.35), Vector3(-1.35, 0, a), Vector3(1.35, 0, a)]:
+					m.box(p + Vector3(0, 0.38, 0), Vector3(0.11, 0.66, 0.11), plain(WOOD))
+				if absf(a) > 0.5:
+					m.box(Vector3(a, 0.38, 1.35), Vector3(0.11, 0.66, 0.11), plain(WOOD))
+			m.box(Vector3(0, 0.5, -1.35), Vector3(2.8, 0.08, 0.06), team(0.85))  # fence rails
+			for sx in [-1.0, 1.0]:
+				m.box(Vector3(1.35 * sx, 0.5, 0), Vector3(0.06, 0.08, 2.8), team(0.85))
+				m.box(Vector3(1.0 * sx, 0.5, 1.35), Vector3(0.75, 0.08, 0.06), team(0.85))
+				# horn gate: two curved horns meeting over the opening
+				m.rbox(Vector3(0.5 * sx, 0.45, 1.35), Vector3(0.14, 0.8, 0.14), Vector3(0, 0, 0.12 * sx), plain(BONE))
+				m.rbox(Vector3(0.38 * sx, 1.05, 1.35), Vector3(0.12, 0.6, 0.12), Vector3(0, 0, 0.55 * sx), plain(BONE))
+				m.rbox(Vector3(0.16 * sx, 1.38, 1.35), Vector3(0.1, 0.36, 0.1), Vector3(0, 0, 1.1 * sx), plain(BONE))
+			m.box(Vector3(0, 1.5, 1.35), Vector3(0.3, 0.24, 0.26), plain(BONE))  # skull keystone
+			var tent := PrismMesh.new()
+			tent.size = Vector3(1.4, 1.2, 1.1)
+			m.prim(tent, _at(Vector3(-0.35, 0.7, -0.5)), team(0.9))
+			m.box(Vector3(-0.35, 1.38, -0.5), Vector3(0.08, 0.3, 0.08), plain(WOOD))
+			m.rbox(Vector3(0.75, 0.16, 0.25), Vector3(0.6, 0.1, 0.1), Vector3(0, 0.7, 0), plain(BONE))  # bones
+			m.rbox(Vector3(0.55, 0.16, -0.25), Vector3(0.5, 0.09, 0.09), Vector3(0, -0.4, 0), plain(BONE))
+			for k in 3:  # rib arcs
+				m.rbox(Vector3(0.75, 0.38, -0.55 + 0.2 * k), Vector3(0.6, 0.06, 0.06), Vector3(0, 0, 0.9), plain(BONE))
+		"foundry_children":  # squat furnace with a glowing mouth and a tall smokestack
+			m.box(Vector3(0, 0.05, 0), Vector3(2.95, 0.1, 2.95), plain(CONCRETE))
+			m.box(Vector3(-0.3, 0.65, 0.15), Vector3(1.75, 1.1, 1.6), plain(RUST.darkened(0.25)))  # furnace
+			m.box(Vector3(-0.3, 1.0, 0.15), Vector3(1.8, 0.16, 1.65), team(1.0))  # band
+			var hood := PrismMesh.new()
+			hood.size = Vector3(1.75, 0.6, 1.6)
+			m.prim(hood, _at(Vector3(-0.3, 1.5, 0.15)), team(0.75))
+			m.box(Vector3(-0.3, 0.42, 0.96), Vector3(0.75, 0.5, 0.04), plain(EMBER))  # mouth
+			m.box(Vector3(-0.3, 0.72, 0.98), Vector3(0.95, 0.1, 0.06), plain(METAL))
+			m.prim(_cylinder(0.3, 3.2, 12), _at(Vector3(0.85, 1.7, -0.75)), plain(METAL))  # stack
+			m.prim(_cylinder(0.34, 0.14, 12), _at(Vector3(0.85, 2.55, -0.75)), team(0.85))
+			m.prim(_cylinder(0.36, 0.16, 12), _at(Vector3(0.85, 3.3, -0.75)), team(0.85))
+			m.box(Vector3(0.4, 1.3, -0.45), Vector3(0.7, 0.22, 0.22), plain(METAL))  # flue
+			for i in 3:  # ingots
+				m.box(Vector3(0.95, 0.17 + 0.12 * (i % 2), 0.6 + 0.25 * (i - 1)), Vector3(0.5, 0.12, 0.2), plain(EMBER.darkened(0.35)))
 		# --- resources (no team parts) ------------------------------------
 		"food_crop":
 			var s := SphereMesh.new()

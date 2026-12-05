@@ -5,7 +5,7 @@ extends Node3D
 ## Hides entities the local player can't see (ViewRules). Reads the World only.
 
 const TEAM_COLORS := [Color("#3a7bd5"), Color("#d5533a")]
-const NEUTRAL_COLOR := Color("#9a9a9a")
+const NEUTRAL_COLOR := Color("#d2a94e")  # neutral stone/gold: enclaves and their guards
 const RESOURCE_MIN_SCALE := 0.35
 const SCAFFOLD_MIN_SCALE := 0.15
 const UNIT_BAR_TOP := 1.0

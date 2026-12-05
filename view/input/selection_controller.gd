@@ -8,7 +8,7 @@ const DRAG_THRESHOLD := 5.0
 const DOUBLE_TAP_MS := 350  # a group number pressed twice within this centres the camera
 
 var game: Node3D  # view/game.gd root
-var selected: Array = []  # own units, or own buildings of one type
+var selected: Array = []  # own units, own buildings of one type, or one visible enclave (any owner)
 var groups := ControlGroups.new()
 var placement: Placement  # set by game.gd
 
@@ -96,10 +96,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if code >= KEY_1 and code <= KEY_9:
 		var n := int(code - KEY_0)
-		if k.ctrl_pressed or k.meta_pressed:
+		if (k.ctrl_pressed or k.meta_pressed) and _owns_selection():
 			groups.assign(n, selected)
-		elif k.shift_pressed:
+		elif k.shift_pressed and _owns_selection():
 			groups.add(n, selected, game.world)
+		elif k.ctrl_pressed or k.meta_pressed or k.shift_pressed:
+			pass  # a read-only (non-owned enclave) selection never goes into a group
 		else:
 			var ids := groups.selection_after_recall(n, game.world, selected)
 			if ids != selected:
@@ -210,8 +212,11 @@ func _finish_select(additive: bool) -> void:
 			if id >= 0:
 				ids = [id]
 				if _pending_double:
-					# Double-click: every own unit/building of that type on screen.
-					ids = OrderLogic.same_type_in_rect(world, player, id, get_viewport_rect(), project)
+					# Double-click: every own unit/building of that type on screen
+					# (a non-owned enclave stays a lone selection).
+					var same := OrderLogic.same_type_in_rect(world, player, id, get_viewport_rect(), project)
+					if not same.is_empty():
+						ids = same
 	_pending_double = false
 	if additive and ids.is_empty():
 		return
@@ -235,6 +240,13 @@ func _right_click(screen: Vector2) -> void:
 	var cmd := OrderLogic.order_for_right_click(world, game.local_player, selected, clicked, tile)
 	if not cmd.is_empty():
 		game.driver.queue(cmd)
+
+
+func _owns_selection() -> bool:
+	if selected.is_empty():
+		return true
+	var e: Entity = game.world.get_entity(selected[0])
+	return e != null and e.owner == game.local_player
 
 
 func _set_selection(ids: Array) -> void:

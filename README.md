@@ -122,6 +122,23 @@ says why: "Researching" (already queued somewhere), "Requires <research>", "Queu
 resources". The selection panel shows the research queue with progress; the card tooltip lists the
 effects.
 
+### Enclaves
+
+Six neutral enclaves (three mirrored pairs) sit on the map, each with its own silhouette: Rail Clan
+(platform and rail), Signal Keepers (mast), Dam Wardens (dam wall and sluices), Bone Riders (horned
+corral) and Foundry Children (furnace and stack). Neutral enclaves and their grey-gold guards are
+drawn in stone and gold; a captured enclave takes its owner's team colour. Click any enclave you can
+see to inspect it: the panel shows its owner, its trait and what the trait does, and its status
+("Guarded (N)", "Capturing · NN%", "Owned", "Trait active", "Trait suspended"). Enclaves you don't own
+are read-only (empty command card); enclaves can't be attacked, but right-clicking a guard attacks it.
+
+Kill the guards, then keep units within 3 tiles for 20 s to capture: a bar in the capturing player's
+colour fills above the enclave. An owned enclave's card offers its trait research; Bone Riders and
+Foundry Children also train their unit (Bone Rider, War Rig), greyed out with "Requires <trait>" until
+the trait is researched. With Rail Link active the top bar shows "Rail ready" / "Rail N s": select units
+standing within 3 tiles of one of your stations (Hub or owned enclave) and right-click another station
+to send up to 10 of them there.
+
 ### Winning
 
 A player is defeated when they have no buildings left (units alone do not keep you alive;
@@ -136,7 +153,7 @@ Headless machines need a virtual X server:
 
 ```bash
 xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
-  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--cam-height=H]
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--cam-height=H]
 ```
 
 (If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
@@ -153,4 +170,5 @@ xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
 | `--demo-end` | Removes player 1's buildings so the Victory overlay shows (screenshot tool only) |
 | `--demo-build` | Player 0's scavengers build a barracks near the hub, which then trains 2 militia (fast-forwarded, up to 6000 ticks; tops up scrap so both are affordable). Screenshot tool only |
 | `--demo-battle` | 8 militia + 4 crossbows per side meet at the map centre, fast-forwarded 15 s so health bars show mid-fight (screenshot tool only) |
+| `--demo-enclave` | Near player 0's hub: a neutral Signal Keepers enclave with its five guards, a neutral Dam Wardens enclave half captured by three militia (capture bar ~50%), an owned Bone Riders enclave with Beast Taming researched and a Bone Rider training (selected), an owned Rail Clan (HUD "Rail ready"), a neutral Foundry, a Bone Rider and a War Rig (screenshot tool only) |
 | `--cam-height=H` | Camera height in metres (12–60) for the capture |

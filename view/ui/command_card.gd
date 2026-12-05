@@ -12,13 +12,15 @@ const MATCH_NAMES := {
 	"worker": "workers", "military": "military units", "infantry": "infantry", "ranged": "ranged units",
 	"defense": "walls and towers", "farm": "farms", "watchtower": "watchtowers",
 }
-const STAT_NAMES := {"gather_ticks": "gather time", "carry": "carry capacity", "cooldown": "attack cooldown"}
+const STAT_NAMES := {"gather_ticks": "gather time", "carry": "carry capacity", "cooldown": "attack cooldown",
+	"farm_harvest_pct": "farm harvest time"}
 ## Grid slot layout: keyboard rows QWER / ASDF / ZXCV.
 const SLOT_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V"]
 
 
 ## Buttons for the current selection: `{action, type, hotkey, enabled}` dicts (research
-## buttons add `reason` when disabled). Own units including a builder -> build buttons;
+## buttons add `reason` when disabled; train buttons add it only when locked by the
+## building's `trains_require` trait). Own units including a builder -> build buttons;
 ## own buildings of one type (at least one complete) -> their trains, then their
 ## researches not yet done (+ cancel when any is queued); anything else
 ## (mixed, military, enemy) -> [].
@@ -59,8 +61,14 @@ static func _train_buttons(world: World, player: int, type: String, selection: A
 	var out: Array = []
 	var trains: Array = Defs.building_def(type).get("trains", [])
 	var room := train_target(world, selection) >= 0
+	var req: String = Defs.building_def(type).get("trains_require", "")
+	var locked := req != "" and not world.has_research(player, req)
 	for i in trains.size():
 		var t: String = trains[i]
+		if locked:
+			out.append({"action": "train", "type": t, "hotkey": TRAIN_KEYS[i], "enabled": false,
+					"reason": "Requires " + UiStyle.display_name(req)})
+			continue
 		var ok := room and Economy.can_afford(world, player, Defs.unit_def(t)["cost"])
 		out.append({"action": "train", "type": t, "hotkey": TRAIN_KEYS[i], "enabled": ok})
 	var k := trains.size()
@@ -89,6 +97,8 @@ static func research_block_reason(world: World, player: int, id: String, room: b
 	var def: Dictionary = Defs.RESEARCH[id]
 	if queued.has(id):
 		return "Researching"
+	if def.has("trait") and world.trait_paid[player].has(id):
+		return "Already researched"  # paid, currently suspended
 	for req: String in def["requires"]:
 		if not world.has_research(player, req):
 			return "Requires " + UiStyle.display_name(req)
@@ -139,7 +149,9 @@ static func effect_lines(id: String) -> Array:
 		var parts: Array = []
 		var add: int = fx.get("add", 0)
 		var pct: int = fx.get("pct", 0)
-		if add != 0:
+		if add != 0 and stat.ends_with("_pct"):  # percentage stats: the add is already a percent
+			parts.append(_signed(add) + "%")
+		elif add != 0:
 			parts.append(_signed(add / 1000 if stat == "range" and add % 1000 == 0 else add))
 		if pct != 0:
 			parts.append(_signed(pct) + "%")
@@ -225,12 +237,15 @@ static func tooltip_of(button: Dictionary) -> String:
 			var lines := ["Train %s  [%s]" % [UiStyle.display_name(button.type), hk], "Cost: " + UiStyle.cost_text(u["cost"]),
 					"HP %d · Attack %d · %ds" % [u["hp"], u["attack"], u["train_ticks"] / World.TICK_RATE]]
 			if not button.enabled:
-				lines.append("Not enough resources or queue full")
+				lines.append(button.get("reason", "Not enough resources or queue full"))
 			return "\n".join(lines)
 		"research":
 			var r: Dictionary = Defs.RESEARCH[button.type]
 			var lines := ["Research %s  [%s]" % [r["name"], hk], "Cost: " + UiStyle.cost_text(r["cost"])]
-			lines.append_array(effect_lines(button.type))
+			if r.has("trait"):
+				lines.append(trait_text(button.type))
+			else:
+				lines.append_array(effect_lines(button.type))
 			lines.append("%ds" % (int(r["ticks"]) / World.TICK_RATE))
 			if not button.enabled:
 				lines.append(button.get("reason", "Unavailable"))
@@ -300,7 +315,7 @@ class Slot extends Button:
 		# Cost / subtitle.
 		var cost := CommandCard.cost_of(data)
 		var reason: String = data.get("reason", "")
-		if reason == "Researching" or reason.begins_with("Requires"):
+		if reason == "Researching" or reason == "Already researched" or reason.begins_with("Requires"):
 			var rcol := UiStyle.RESEARCH.lightened(0.3) if reason == "Researching" else UiStyle.TEXT_DIM
 			draw_string(f, Vector2(8, size.y - 8), reason, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 12, rcol)
 		elif data.action == "cancel":
@@ -336,3 +351,17 @@ class View extends PanelContainer:
 	func show_buttons(buttons: Array, stock: Dictionary) -> void:
 		for k in slots:
 			slots[k].set_data(CommandCard.button_for_key(buttons, k), stock)
+
+
+## One line describing what a trait research does: custom text for traits without
+## stat effects (rail / unit unlocks), else the joined effect lines.
+static func trait_text(id: String) -> String:
+	match id:
+		"trait_rail_clan":
+			return "Rail Link: send up to %d units between your stations (%d s cooldown)" % [
+					Defs.RAIL_MAX_UNITS, Defs.RAIL_COOLDOWN / World.TICK_RATE]
+		"trait_bone_riders":
+			return "Unlocks Bone Riders"
+		"trait_foundry_children":
+			return "Unlocks War Rigs"
+	return ", ".join(effect_lines(id))

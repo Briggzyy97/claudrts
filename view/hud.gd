@@ -7,6 +7,7 @@ var player := 0
 
 var _res_labels: Dictionary = {}  # resource -> Label
 var _pop_label: Label
+var _rail_label: Label
 
 
 func _ready() -> void:
@@ -29,6 +30,11 @@ func _ready() -> void:
 		_res_labels[r] = row.get_child(row.get_child_count() - 1).get_child(1)
 	row.add_child(_stat(Color(0.9, 0.85, 0.75), "Pop"))
 	_pop_label = row.get_child(row.get_child_count() - 1).get_child(1)
+	_rail_label = UiStyle.label("", 18, UiStyle.RESEARCH.lightened(0.35))
+	_rail_label.tooltip_text = "Rail Link: right-click one of your stations with units near another"
+	_rail_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_rail_label.visible = false
+	row.add_child(_rail_label)
 
 
 func _stat(color: Color, tip: String) -> Control:
@@ -56,6 +62,12 @@ func _process(_delta: float) -> void:
 	var cap := Economy.pop_cap(world, player)
 	_pop_label.text = format_pop(used, cap)
 	_pop_label.add_theme_color_override("font_color", UiStyle.BAD if used >= cap else UiStyle.TEXT)
+	var rail := rail_text(world, player)
+	_rail_label.visible = rail != ""
+	if rail != "" and _rail_label.text != rail:
+		_rail_label.text = rail
+		_rail_label.add_theme_color_override("font_color",
+				UiStyle.RESEARCH.lightened(0.35) if rail == "Rail ready" else UiStyle.TEXT_DIM)
 
 
 static func format_stock(s: Dictionary) -> String:
@@ -64,3 +76,15 @@ static func format_stock(s: Dictionary) -> String:
 
 static func format_pop(used: int, cap: int) -> String:
 	return "Pop %d/%d" % [used, cap]
+
+
+
+## Top-bar Rail Link indicator: "" while the trait is inactive, else "Rail ready" or
+## the whole seconds (rounded up) until the next transfer.
+static func rail_text(world: World, player: int) -> String:
+	if not world.has_research(player, "trait_rail_clan"):
+		return ""
+	var left: int = world.rail_ready_at[player] - world.tick
+	if left <= 0:
+		return "Rail ready"
+	return "Rail %d s" % ((left + World.TICK_RATE - 1) / World.TICK_RATE)

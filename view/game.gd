@@ -18,6 +18,7 @@ var world: World
 @onready var end_overlay: EndOverlay = $Ui/EndOverlay
 
 var command_card: CommandCard.View
+var capture_bars: CaptureBars
 var _place_hint: Label
 var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	var demo_build := false
 	var demo_battle := false
 	var demo_research := false
+	var demo_enclave := false
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -49,6 +51,8 @@ func _ready() -> void:
 			demo_battle = true
 		elif arg == "--demo-research":
 			demo_research = true
+		elif arg == "--demo-enclave":
+			demo_enclave = true
 		elif arg.begins_with("--raid="):
 			var secs := arg.substr("--raid=".length())
 			if secs.is_valid_int() and int(secs) > 0:
@@ -66,6 +70,9 @@ func _ready() -> void:
 		camera.look_at_ground(EntityView.to_world(Vector2(hub.pos)))
 	hud.world = world
 	hud.player = local_player
+	capture_bars = CaptureBars.new()
+	capture_bars.name = "CaptureBars"
+	add_child(capture_bars)
 	selection.game = self
 	selection.placement = placement
 	_build_ui()
@@ -83,8 +90,11 @@ func _ready() -> void:
 		_demo_battle()
 	if demo_research and screenshot_mode:
 		_demo_research()
+	if demo_enclave and screenshot_mode:
+		_demo_enclave()
 	_sync_view()
-	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode) or (demo_research and screenshot_mode):
+	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode) or (demo_research and screenshot_mode) \
+			or (demo_enclave and screenshot_mode):
 		entity_view.set_selected(selection.selected)
 
 
@@ -144,6 +154,7 @@ func _sync_view() -> void:
 	fog_view.sync()
 	entity_view.sync(world, driver.alpha())
 	health_bars.sync(world, entity_view)
+	capture_bars.sync(world, entity_view, local_player)
 	selection_panel.show_selection(world, local_player, selection.selected)
 	command_card.show_buttons(selection.current_buttons(), world.stock[local_player])
 	_place_hint.visible = placement.active()
@@ -285,6 +296,57 @@ func _demo_research() -> void:
 		driver.advance(driver.tick_length())
 	selection._set_selection([ws.id])
 	camera.look_at_ground(Vector3(ws.tile.x + 1.0, 0.0, ws.tile.y + 2.0))
+
+
+## Screenshot-only: near player 0's hub (placed on the nearest free explored spots)
+## (a) a neutral Signal Keepers enclave with its five guards, (b) a neutral Dam Wardens enclave being captured by three militia
+## (~50%), (c) an owned Bone Riders enclave with Beast Taming researched and a Bone
+## Rider in training, selected; plus an owned Rail Clan (Rail Link active, so the HUD
+## shows the rail indicator), a neutral Foundry, and a Bone Rider and War Rig.
+func _demo_enclave() -> void:
+	driver.advance(driver.tick_length())  # first step reveals the start area
+	var hub := _find_hub(local_player)
+	if hub == null:
+		return
+	var p := local_player
+	var c := hub.tile + Vector2i(1, 1)
+	var own := _demo_building(p, "bone_riders", c + Vector2i(5, -4))
+	var rail := _demo_building(p, "rail_clan", c + Vector2i(-7, -1))
+	var dam := _demo_building(-1, "dam_wardens", c + Vector2i(-1, 7))
+	var sig := _demo_building(-1, "signal_keepers", c + Vector2i(7, 5))
+	_demo_building(p, "shelter", c + Vector2i(-4, 3))  # population room for the demo units
+	_demo_building(-1, "foundry_children", c + Vector2i(-7, -6))
+	if own == null or dam == null or sig == null:
+		return
+	world.trait_paid[p]["trait_bone_riders"] = true
+	if rail != null:
+		world.trait_paid[p]["trait_rail_clan"] = true
+	Traits.recompute(world)  # grants via World.grant_research
+	for r in Defs.RESOURCES:
+		world.stock[p][r] += 400  # demo top-up
+	driver.queue(Commands.train(p, own.id, "bone_rider"))
+	# (a) five guards on the signal enclave's ring
+	var ring := [Vector2i(-1, 0), Vector2i(-1, 2), Vector2i(1, 3), Vector2i(3, 1), Vector2i(1, -1)]
+	for i in ring.size():
+		var g := _demo_unit(-1, "warden" if i % 2 == 0 else "sentinel", sig.tile + ring[i])
+		if g != null:
+			world.make_guard(g, sig)
+	# (b) three militia standing at the dam, half way through the capture
+	for i in 3:
+		_demo_unit(p, "militia", dam.tile + Vector2i(-1, i))
+	dam.capture_player = p
+	dam.capture_progress = Defs.CAPTURE_TICKS / 2 - 12  # the capture frames add ~10 ticks
+	for i in 60:
+		driver.advance(driver.tick_length())
+	dam.capture_progress = Defs.CAPTURE_TICKS / 2 - 12
+	# Spawned after the fast-forward so they don't wander off to fight the guards.
+	if rail != null:  # beside the own rail station, clear of the guards and neutral enclaves
+		_demo_unit(p, "bone_rider", rail.tile + Vector2i(-1, -2))
+		_demo_unit(p, "war_rig", rail.tile + Vector2i(-1, 4))
+	selection._set_selection([own.id])
+	if not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--cam-height=")):
+		camera.height = 19.0  # closer than the default unless the screenshot tool sets one
+	camera.look_at_ground(Vector3(c.x + 0.5, 0.0, c.y + 1.5))
 
 
 func _find_hub(player: int) -> Entity:
