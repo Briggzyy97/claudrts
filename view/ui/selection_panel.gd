@@ -115,12 +115,17 @@ static func _trait_name(type: String) -> String:
 
 
 ## Live status of an enclave: guards first, then capture progress, then ownership
-## and (for the viewer's own enclaves) whether its trait is active.
+## and (for the viewer's own enclaves) whether its trait is active. A non-own enclave
+## reveals only what the viewer can see now: "Not in view" when none of its tiles is
+## visible, and only visible guards are counted.
 static func enclave_status(world: World, player: int, e: Entity) -> String:
+	var own := e.owner == player and player >= 0
+	if not own and not _footprint_visible(world, player, e):
+		return "Not in view"
 	var guards := 0
 	for id in world.sorted_ids():
 		var g: Entity = world.entities[id]
-		if g.kind == "unit" and g.owner < 0 and g.home_id == e.id:
+		if g.kind == "unit" and g.owner < 0 and g.home_id == e.id and (own or ViewRules.entity_visible_to(world, player, g)):
 			guards += 1
 	if guards > 0:
 		return "Guarded (%d)" % guards
@@ -128,13 +133,22 @@ static func enclave_status(world: World, player: int, e: Entity) -> String:
 		return "Capturing · %d%%" % (100 * e.capture_progress / Defs.CAPTURE_TICKS)
 	if e.owner < 0:
 		return "Unguarded"
-	if e.owner == player:
+	if own:
 		var tid := _trait_id(e.type)
 		if world.has_research(player, tid):
 			return "Trait active"
 		if world.trait_paid[player].has(tid):
 			return "Trait suspended"
 	return "Owned"
+
+
+static func _footprint_visible(world: World, player: int, e: Entity) -> bool:
+	var size := maxi(e.footprint, 1)
+	for dy in size:
+		for dx in size:
+			if world.is_visible(player, e.tile + Vector2i(dx, dy)):
+				return true
+	return false
 
 
 ## "Neutral", "Player 1 (you)", "Player 2".

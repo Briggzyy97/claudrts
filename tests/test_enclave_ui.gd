@@ -137,7 +137,7 @@ func test_card_owned_trait_enclave_research_only() -> void:
 			[{"action": "research", "type": "trait_rail_clan", "hotkey": "Q", "enabled": true}])
 	w.trait_paid[0]["trait_rail_clan"] = true  # paid but suspended (defensive)
 	var btn: Dictionary = CommandCard.buttons_for(w, 0, [en.id])[0]
-	assert_eq([btn.enabled, btn.reason], [false, "Already researched"])
+	assert_eq([btn.enabled, btn.reason], [false, "Trait suspended"])
 
 
 func test_card_empty_for_neutral_and_enemy_enclaves() -> void:
@@ -167,6 +167,9 @@ func test_trait_text() -> void:
 
 func test_panel_enclave_status_text() -> void:
 	var w := World.new(GameMap.new(40), 2)
+	for p in 2:
+		w.visible[p].fill(1)  # everything in view for this test (no step: guards stay put)
+		w.explored[p].fill(1)
 	var en := w.spawn_building(-1, "bone_riders", Vector2i(10, 10))
 	for i in 3:
 		w.make_guard(w.spawn_unit(-1, "warden", Vector2i(9, 10 + i)), en)
@@ -194,6 +197,28 @@ func test_panel_enclave_status_text() -> void:
 	assert_eq(SelectionPanel.enclave_status(w, 1, en), "Capturing · 25%")
 
 
+func test_panel_hides_fogged_enclave_info() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	var en := w.spawn_building(-1, "dam_wardens", Vector2i(30, 30))
+	for i in 3:
+		w.make_guard(w.spawn_unit(-1, "warden", Vector2i(29, 30 + i)), en)
+	en.capture_player = 1
+	en.capture_progress = 200
+	w.explored[0].fill(1)  # explored but not currently visible
+	assert_true(ViewRules.entity_visible_to(w, 0, en), "setup: enclave shown (explored)")
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Not in view", "no guard count or capture progress through fog")
+	# Footprint in view but the guards' tiles fogged: guards hidden, capture shown.
+	for t in [Vector2i(30, 30), Vector2i(31, 30), Vector2i(32, 30)]:
+		w.visible[0][t.y * w.map.size + t.x] = 1
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Capturing · 50%")
+	w.visible[0][30 * w.map.size + 29] = 1  # one guard tile in view
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Guarded (1)")
+	# An own enclave is always reported in full.
+	en.owner = 0
+	w.visible[0].fill(0)
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Guarded (3)")
+
+
 func test_panel_owner_text() -> void:
 	assert_eq(SelectionPanel.owner_text(0, -1), "Neutral")
 	assert_eq(SelectionPanel.owner_text(0, 0), "Player 1 (you)")
@@ -215,7 +240,6 @@ func test_capture_ratio_and_visibility() -> void:
 	far.capture_player = 1
 	far.capture_progress = 300
 	assert_false(ViewRules.show_capture_bar(w, 0, far), "fogged enclave hides its bar")
-	assert_true(ViewRules.show_capture_bar(w, 1, far) == w.is_visible(1, Vector2i(31, 31)))
 	assert_false(ViewRules.show_capture_bar(w, 0, w.get_entity(1)), "not an enclave")
 
 

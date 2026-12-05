@@ -98,7 +98,7 @@ static func research_block_reason(world: World, player: int, id: String, room: b
 	if queued.has(id):
 		return "Researching"
 	if def.has("trait") and world.trait_paid[player].has(id):
-		return "Already researched"  # paid, currently suspended
+		return "Trait suspended"  # paid, currently inactive
 	for req: String in def["requires"]:
 		if not world.has_research(player, req):
 			return "Requires " + UiStyle.display_name(req)
@@ -315,7 +315,7 @@ class Slot extends Button:
 		# Cost / subtitle.
 		var cost := CommandCard.cost_of(data)
 		var reason: String = data.get("reason", "")
-		if reason == "Researching" or reason == "Already researched" or reason.begins_with("Requires"):
+		if reason == "Researching" or reason == "Trait suspended" or reason.begins_with("Requires"):
 			var rcol := UiStyle.RESEARCH.lightened(0.3) if reason == "Researching" else UiStyle.TEXT_DIM
 			draw_string(f, Vector2(8, size.y - 8), reason, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 12, rcol)
 		elif data.action == "cancel":
