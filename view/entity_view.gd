@@ -1,7 +1,8 @@
 class_name EntityView
 extends Node3D
 ## Renders sim entities. One MeshInstance3D per entity id; meshes and materials
-## are shared per type/team (PlaceholderMeshes + fogged ShaderMaterials).
+## are shared per type/team (VoxelModels, falling back to PlaceholderMeshes, +
+## fogged ShaderMaterials).
 ## Hides entities the local player can't see (ViewRules). Reads the World only.
 
 const TEAM_COLORS := [Color("#3a7bd5"), Color("#d5533a")]
@@ -20,6 +21,7 @@ var footprints: Dictionary = {}  # building id -> footprint (selection ring size
 var _selected_set: Dictionary = {}
 var _meshes: Dictionary = {}  # key -> Mesh
 var _materials: Dictionary = {}  # key -> Material
+var _heights: Dictionary = {}  # type -> drawn top height (metres)
 
 
 ## Converts sim milli-tile coordinates (float, possibly interpolated) to world space.
@@ -28,8 +30,12 @@ static func to_world(milli: Vector2) -> Vector3:
 
 
 ## Height above the ground of the entity's drawn top (scaffolds scale with progress).
-static func top_height(e: Entity) -> float:
-	var h: float = PlaceholderMeshes.HEIGHTS.get(e.type, UNIT_BAR_TOP)
+## Voxel model heights are computed once per type and cached on this view.
+func top_height(e: Entity) -> float:
+	if not _heights.has(e.type):
+		_heights[e.type] = VoxelModels.height(e.type) if VoxelModels.has_model(e.type) \
+				else PlaceholderMeshes.HEIGHTS.get(e.type, UNIT_BAR_TOP)
+	var h: float = _heights[e.type]
 	if e.kind == "building" and not e.complete:
 		h *= scaffold_scale(e)
 	return h
@@ -188,7 +194,9 @@ func _mesh(key: String) -> Mesh:
 		"site":
 			m = PlaceholderMeshes.site_frame()
 		_:
-			m = PlaceholderMeshes.build(key)
+			m = VoxelModels.mesh(key)
+			if m == null:
+				m = PlaceholderMeshes.build(key)
 			if m == null:
 				var b := PlaceholderMeshes.new()
 				b.box(Vector3(0, 0.3, 0), Vector3(0.6, 0.6, 0.6), PlaceholderMeshes.team())

@@ -45,7 +45,7 @@ func sync(world: World, ev: EntityView, player: int) -> void:
 			bars[id] = bar
 			add_child(bar)
 		bar.visible = true
-		bar.position = ev.nodes[id].position + Vector3(0.0, EntityView.top_height(e) + GAP, 0.0)
+		bar.position = ev.nodes[id].position + Vector3(0.0, ev.top_height(e) + GAP, 0.0)
 		var st := [ViewRules.capture_ratio(e), e.capture_player]
 		if _state.get(id, []) != st:
 			_state[id] = st

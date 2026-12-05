@@ -46,7 +46,7 @@ func sync(world: World, ev: EntityView) -> void:
 			bars[id] = bar
 			add_child(bar)
 		bar.visible = true
-		bar.position = node.position + Vector3(0.0, EntityView.top_height(e) + GAP, 0.0)
+		bar.position = node.position + Vector3(0.0, ev.top_height(e) + GAP, 0.0)
 		var ratio := clampf(float(e.hp) / float(maxi(e.max_hp, 1)), 0.0, 1.0)
 		if _ratios.get(id, -1.0) != ratio:
 			_ratios[id] = ratio
