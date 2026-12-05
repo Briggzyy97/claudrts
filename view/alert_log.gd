@@ -5,11 +5,12 @@ extends RefCounted
 
 const RADIUS := 8  # tiles (Chebyshev)
 const WINDOW := 200  # ticks (10 s at 20 Hz)
+const RECENT_HIT := 60  # ticks; a vanished building only alerts if it lost hp this recently
 
 var latest: Dictionary = {}  # last raised alert, {} until one exists
 var _hp: Dictionary = {}  # id -> hp of the player's own entities
 var _recent: Array = []  # alerts raised within WINDOW
-var _last: Dictionary = {}  # id -> {tile, kind, damaged, enclave} of the player's own entities
+var _last: Dictionary = {}  # id -> {tile, kind, hit_tick, enclave} of the player's own entities
 var _last_tick := -1  # tick of the previous update; repeated calls on the same tick are skipped
 
 
@@ -27,7 +28,10 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		if e.owner != player or (e.kind != "unit" and e.kind != "building"):
 			continue
 		snap[id] = e.hp
-		last[id] = {"tile": _tile_of(e), "kind": e.kind, "damaged": e.hp < e.max_hp,
+		var hit_tick: int = _last[id].hit_tick if _last.has(id) else -1000000
+		if _hp.has(id) and e.hp < _hp[id]:
+			hit_tick = now_ticks
+		last[id] = {"tile": _tile_of(e), "kind": e.kind, "hit_tick": hit_tick,
 			"enclave": e.kind == "building" and Defs.building_def(e.type).get("enclave", false)}
 		if not _hp.has(id) or e.hp >= _hp[id]:
 			continue
@@ -40,9 +44,9 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		_recent.append(alert)
 		out.append(alert)
 		latest = alert
-	# Own entities gone since the last call. Units may die from any hp. A building at full
-	# hp cannot be destroyed in one tick, so one that vanishes undamaged was used up (an
-	# emptied farm) and stays quiet. A building still in the world under another owner
+	# Own entities gone since the last call. Units always alert. A building alerts only if
+	# it lost hp within RECENT_HIT ticks; one that vanishes otherwise was used up (an
+	# emptied farm, even one damaged long ago) and stays quiet. A building still in the world under another owner
 	# is a captured enclave.
 	for id in _last:
 		if last.has(id):
@@ -51,7 +55,7 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		var kind: String = gone.kind
 		if gone.enclave and world.get_entity(id) != null:
 			kind = "enclave"
-		elif kind == "building" and not gone.damaged:
+		elif kind == "building" and now_ticks - int(gone.hit_tick) > RECENT_HIT:
 			continue
 		if _throttled(gone.tile):
 			continue
@@ -79,7 +83,7 @@ func _throttled(tile: Vector2i) -> bool:
 
 static func _tile_of(e: Entity) -> Vector2i:
 	if e.kind == "building":
-		return e.tile
+		return e.tile + Vector2i(e.footprint / 2, e.footprint / 2)
 	return Vector2i(e.pos.x / 1000, e.pos.y / 1000)
 
 

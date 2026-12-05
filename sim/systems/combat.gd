@@ -42,6 +42,8 @@ static func update(world: World) -> void:
 			elif e.order == "move" and _is_guard(e):
 				_update_returning_guard(world, e)
 			elif e.order == "move" and e.amove_goal.x >= 0 and is_military(e):
+				if _retaliate_amove(world, e):
+					continue
 				if (e.id + world.tick) % ACQUIRE_STAGGER == 0:
 					_try_acquire(world, e)
 			elif e.order == "idle" and is_military(e):
@@ -241,6 +243,18 @@ static func _target_lost(world: World, u: Entity) -> void:
 	elif is_military(u):
 		_try_acquire(world, u)
 		_resume_amove(world, u)
+
+
+## A moving attack-mover fights back against a living hostile unit that hit it, if within the leash.
+static func _retaliate_amove(world: World, u: Entity) -> bool:
+	var a := world.get_entity(u.last_attacker)
+	u.last_attacker = -1
+	var leash := Stats.unit(world, u.owner, u.type, "sight") * Fx.SCALE * 3 / 2
+	if a != null and a.kind == "unit" and valid_target(u, a) and dist_to(u, a) <= leash \
+			and not (a.id == u.ignore_id and world.tick < u.ignore_until):
+		_start_attack(u, a.id)
+		return true
+	return false
 
 
 static func _update_idle_military(world: World, u: Entity) -> void:

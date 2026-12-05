@@ -24,6 +24,7 @@ var _alert_banner: Label
 var _alert_until_ms := 0
 var capture_bars: CaptureBars
 var _place_hint: Label
+var _hint_is_amove := false
 var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
 
 
@@ -174,11 +175,15 @@ func _sync_view() -> void:
 	command_card.show_buttons(selection.current_buttons(), world.stock[local_player])
 	_sync_alerts()
 	_place_hint.visible = placement.active() or selection.attack_move_mode
-	if selection.attack_move_mode and not placement.active():
+	var amove_hint: bool = selection.attack_move_mode and not placement.active()
+	if amove_hint:
 		_place_hint.text = "Attack-move — left-click a destination   Shift: keep   Esc / right-click: cancel"
-		_place_hint.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
-	else:
-		_place_hint.remove_theme_color_override("font_color")
+	if amove_hint != _hint_is_amove:  # restyle only when the mode flips
+		_hint_is_amove = amove_hint
+		if amove_hint:
+			_place_hint.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
+		else:
+			_place_hint.remove_theme_color_override("font_color")
 	if placement.active():
 		var state := "" if placement.valid else "  ·  can't build here"
 		_place_hint.text = "Placing %s%s   —   Left-click: place   Shift: keep placing   Right-click / Esc: cancel" % [

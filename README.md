@@ -79,7 +79,7 @@ through commands or a sim-side hook.
 | Right-click an enemy unit or building | Attack it |
 | Right-click own unfinished building | Help build it (scavengers assist) |
 | T, then left-click ground or the minimap | Attack-move: selected military units walk there and fight any hostile they meet, then resume (Shift keeps the mode; Esc / right-click cancels). Does nothing without own military selected; starting a building placement cancels it |
-| Minimap (bottom-left) | Left-click / drag moves the camera; right-click issues the order a world right-click would (move, attack-move in T mode, rally point); alert pings flash on it |
+| Minimap (bottom-left) | Left-click / drag moves the camera; right-click issues the order a world right-click would (move, rally point); in T mode it cancels the mode instead; alert pings flash on it |
 | Period (.) | Select the next idle worker and centre the camera on it (the HUD "Idle: N" button does the same) |
 | Ctrl + Period | Select all idle workers |
 | Space | Jump the camera to the latest under-attack / lost-unit alert |
@@ -92,7 +92,7 @@ through commands or a sim-side hook.
 | Ctrl + 1..9 | Assign the current selection to a control group (units, or buildings of one type) |
 | Shift + 1..9 | Add the current selection to that group (only units to a unit group, same-type buildings to a building group) |
 | 1..9 | Recall that control group; press twice quickly to centre the camera on it |
-| Esc | Cancel placement, else clear the selection |
+| Esc | Cancel T (attack-move) mode or building placement first, else clear the selection |
 | Arrow keys / mouse at screen edge | Pan the camera |
 | Mouse wheel | Zoom in / out |
 
@@ -104,8 +104,8 @@ S watchtower, D wall), so they would pan and order at once. Use the arrow keys o
 - **Attack-move** (T): units fight what they meet on the way instead of walking past it.
 - **Minimap**: terrain, fog, your units and buildings, visible enemies, explored enemy buildings and resources; click or drag to move the camera, right-click to order, pings mark alerts.
 - **Idle workers**: the HUD "Idle: N" button, Period (next) and Ctrl + Period (all).
-- **Alerts**: a banner and minimap ping when your units or base are hit, and when an own unit or building is lost (a depleted farm vanishing is not an alert). Space jumps to the latest.
-- **Research never stalls behind a full population**: if a unit at the head of a production queue is blocked by the population cap, the next queued research trains meanwhile ("Waiting for population - researching <Name>").
+- **Alerts**: a banner and minimap ping when your units or base are hit, and when an own unit or building is lost (a farm that vanishes because it ran dry is not an alert unless it was hit in the last 3 seconds). Space jumps to the latest.
+- **Research never stalls behind a full population**: if a unit at the head of a production queue is blocked by the population cap, the first queued research jumps ahead and trains meanwhile (the panel reads "Researching <Name> · N%"); the blocked unit resumes from its saved progress afterwards.
 - **Stable research hotkeys**: each research keeps the same key; finished ones just leave a gap.
 
 ### Research & upgrades

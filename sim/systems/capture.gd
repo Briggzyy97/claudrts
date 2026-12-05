@@ -74,6 +74,7 @@ static func _flip(world: World, en: Entity, p: int) -> void:
 	en.capture_player = -1
 	en.queue = []  # paid research/training is lost, no refund
 	en.train_timer = 0
+	en.held_timer = 0
 	en.rally = Vector2i(-1, -1)
 	Traits.on_ownership_changed(world, en)
 

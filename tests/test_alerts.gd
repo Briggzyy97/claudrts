@@ -39,7 +39,7 @@ func test_building_alert_kind() -> void:
 	var a := log.update(w, 0, w.tick)
 	assert_eq(a.size(), 1)
 	assert_eq(a[0].kind, "building")
-	assert_eq(a[0].tile, Vector2i(10, 10))
+	assert_eq(a[0].tile, Vector2i(11, 11))
 	assert_eq(AlertLog.banner_text("building"), "Your base is under attack")
 
 
@@ -126,18 +126,33 @@ func test_real_gathering_depleting_a_farm_does_not_alert() -> void:
 	assert_eq(alerts, 0)
 
 
-func test_damaged_building_destroyed_alerts() -> void:
+func test_building_destroyed_under_attack_alerts() -> void:
 	var w := _w()
 	var rax := w.spawn_building(0, "barracks", Vector2i(40, 40))
+	var f := w.spawn_unit(0, "militia", Vector2i(20, 20))
 	var log := AlertLog.new()
 	log.update(w, 0, 0)
 	rax.hp -= 10
-	rax.last_attacker = -1
-	log.update(w, 0, 1)
+	rax.last_attacker = f.id  # own attacker: this hit raises no alert itself
+	assert_eq(log.update(w, 0, 100).size(), 0)
 	w.remove_entity(rax.id)
-	var a := log.update(w, 0, 300)  # past the 200-tick throttle window
+	var a := log.update(w, 0, 130)  # 30 ticks after the hit
 	assert_eq(a.size(), 1)
-	assert_eq([a[0].kind, a[0].tile], ["building", Vector2i(40, 40)])
+	assert_eq([a[0].kind, a[0].tile], ["building", Vector2i(41, 41)])  # footprint centre
+
+
+func test_farm_damaged_long_ago_then_emptied_does_not_alert() -> void:
+	var w := _w()
+	var farm := w.spawn_building(0, "farm", Vector2i(40, 40))
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	farm.hp -= 10  # an old raid
+	farm.last_attacker = -1
+	log.update(w, 0, 10)
+	log.update(w, 0, 400)
+	w.remove_entity(farm.id)  # gathered to empty much later
+	assert_eq(log.update(w, 0, 401).size(), 0)
+	assert_eq(log.latest.get("kind", ""), "building", "only the original hit alert")
 
 
 func test_full_hp_building_removed_does_not_alert() -> void:
@@ -157,7 +172,7 @@ func test_captured_enclave_alerts() -> void:
 	en.owner = 1
 	var a := log.update(w, 0, 1)
 	assert_eq(a.size(), 1)
-	assert_eq([a[0].kind, a[0].tile], ["enclave", Vector2i(30, 30)])
+	assert_eq([a[0].kind, a[0].tile], ["enclave", Vector2i(31, 31)])
 	assert_eq(AlertLog.banner_text("enclave"), "Enclave lost")
 
 

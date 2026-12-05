@@ -35,6 +35,8 @@ func _process(_delta: float) -> void:
 			alive.append(id)
 	if alive.size() != selected.size():
 		_set_selection(alive)
+	if attack_move_mode and not OrderLogic.has_own_military(game.world, game.local_player, selected):
+		attack_move_mode = false
 	if placement != null and placement.active():
 		if _builders().is_empty():
 			placement.cancel()

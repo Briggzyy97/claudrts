@@ -135,3 +135,24 @@ func test_t_mode_logic_builds_attack_move() -> void:
 	assert_eq(cmds[0], Commands.attack_move(0, [m.id], Vector2i(20, 21)))
 	assert_eq(OrderLogic.attack_move_commands(w, 0, [], Vector2i(1, 1)), [])
 	assert_eq(OrderLogic.attack_move_commands(w, 0, [enemy.id], Vector2i(1, 1)), [])
+
+
+func test_moving_attack_mover_retaliates_against_last_attacker() -> void:
+	var w := _w()
+	var m := w.spawn_unit(0, "militia", Vector2i(10, 30))
+	var e := w.spawn_unit(1, "scavenger", Vector2i(18, 30))  # 8 tiles: outside sight 6, inside leash 9
+	w.step([Commands.attack_move(0, [m.id], Vector2i(40, 30))])
+	assert_eq(m.order, "move")
+	m.last_attacker = e.id
+	w.step([])
+	assert_eq(m.order, "attack")
+	assert_eq(m.target_id, e.id)
+	assert_true(m.auto_target)
+	assert_eq(m.amove_goal, Vector2i(40, 30))
+	# an attacker beyond the leash is ignored
+	var m2 := w.spawn_unit(0, "militia", Vector2i(10, 40))
+	var far := w.spawn_unit(1, "scavenger", Vector2i(10, 55))
+	w.step([Commands.attack_move(0, [m2.id], Vector2i(40, 40))])
+	m2.last_attacker = far.id
+	w.step([])
+	assert_eq(m2.order, "move")

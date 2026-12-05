@@ -415,6 +415,8 @@ func _cmd_cancel(player: int, cmd: Dictionary) -> void:
 	Economy.refund(self, player, cost)
 	if b.queue.is_empty():
 		b.train_timer = 0
+	if not b.queue.any(func(q): return Defs.unit_def(q).size() > 0):
+		b.held_timer = 0  # the parked unit was cancelled
 
 
 func _cmd_rally(player: int, cmd: Dictionary) -> void:
@@ -641,6 +643,8 @@ func state_hash() -> int:
 				e.capture_player, e.capture_progress, e.guard_timer, e.guard_spawns,
 			]
 		)
+		if e.held_timer != 0:  # omitted unless a unit is parked behind a research
+			parts[parts.size() - 1] += ",h%d" % e.held_timer
 		if e.amove_goal.x >= 0:  # omitted unless attack-moving
 			parts[parts.size() - 1] += ",am%d:%d" % [e.amove_goal.x, e.amove_goal.y]
 	for p in researched.size():

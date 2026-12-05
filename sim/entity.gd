@@ -18,6 +18,7 @@ var complete: bool = true
 var progress: int = 0
 var queue: Array[String] = []
 var train_timer: int = 0
+var held_timer: int = 0  # train_timer of a pop-blocked unit parked while a research jumped ahead
 var rally: Vector2i = Vector2i(-1, -1)
 var cooldown: int = 0
 var last_attacker: int = -1  # id of whoever last damaged this entity

@@ -20,15 +20,20 @@ static func update(world: World) -> void:
 			b.train_timer = 0
 			continue
 		var total: int = udef["train_ticks"]
-		if b.train_timer == 0 and Economy.pop_used(world, b.owner) >= Economy.pop_cap(world, b.owner):
-			# Research never waits behind a pop-blocked, not-yet-started unit.
+		if Economy.pop_used(world, b.owner) >= Economy.pop_cap(world, b.owner):
+			# Research never waits behind a pop-blocked unit: the first research jumps to
+			# the head and the unit's progress is parked in held_timer until it finishes.
 			var ri := _first_research_index(b)
 			if ri > 0:
 				var rid: String = b.queue[ri]
 				b.queue.remove_at(ri)
 				b.queue.insert(0, rid)
+				b.held_timer = b.train_timer
+				b.train_timer = 0
 				_research(world, b)
-			continue
+				continue
+			if b.train_timer == 0:
+				continue
 		# Population is checked every tick: training pauses mid-way while the player is at
 		# the cap, and a finished unit held at train_ticks (no free ring tile) also waits
 		# here, so it never spawns over the cap when the ring opens.
@@ -55,6 +60,8 @@ static func _drop_suspended(world: World, b: Entity) -> void:
 		if i == 0:
 			b.train_timer = 0
 	b.queue = kept
+	if not kept.any(func(q): return not Defs.unit_def(q).is_empty()):
+		b.held_timer = 0
 
 
 static func _first_research_index(b: Entity) -> int:
@@ -77,6 +84,9 @@ static func _research(world: World, b: Entity) -> void:
 				world.grant_research(b.owner, id)
 		b.queue.remove_at(0)
 		b.train_timer = 0
+		if not b.queue.is_empty() and not Defs.RESEARCH.has(b.queue[0]):
+			b.train_timer = b.held_timer  # the parked unit resumes where it stopped
+		b.held_timer = 0
 
 
 static func _spawn(world: World, b: Entity) -> void:
@@ -90,6 +100,7 @@ static func _spawn(world: World, b: Entity) -> void:
 	var u := world.spawn_unit(b.owner, b.queue[0], tile)
 	b.queue.remove_at(0)
 	b.train_timer = 0
+	b.held_timer = 0
 	if b.rally.x >= 0 and b.rally != tile:
 		u.order = "move"
 		Movement.plan_path(world, u, b.rally)

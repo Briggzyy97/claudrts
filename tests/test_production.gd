@@ -188,7 +188,7 @@ func test_research_alone_and_unblocked_order_unchanged() -> void:
 	assert_eq(_units(w, "scavenger").size(), 1)
 
 
-func test_mid_training_unit_keeps_place_when_capped() -> void:
+func test_mid_training_capped_unit_yields_to_research_and_resumes() -> void:
 	var a := _setup()
 	var w: World = a[0]
 	w.stock[0].food = 1000
@@ -197,10 +197,38 @@ func test_mid_training_unit_keeps_place_when_capped() -> void:
 		w.spawn_unit(0, "scavenger", Vector2i(1, i))
 	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames")])
 	_run(w, 100)
-	w.spawn_unit(0, "scavenger", Vector2i(1, 9))  # now capped mid-training
-	_run(w, 50)
+	var before: int = a[1].train_timer
+	assert_true(before > 0)
+	var cap_unit := w.spawn_unit(0, "scavenger", Vector2i(1, 9))  # now capped mid-training
+	w.step([])
+	assert_eq(a[1].queue[0], "pack_frames")
+	assert_eq(a[1].held_timer, before)
+	assert_eq(a[1].train_timer, 1)
+	_run(w, 499)
+	assert_true(w.has_research(0, "pack_frames"))
 	assert_eq(a[1].queue[0], "scavenger")
-	assert_true(a[1].train_timer > 0)
+	assert_eq(a[1].train_timer, before)
+	assert_eq(a[1].held_timer, 0)
+	w.kill(cap_unit)
+	var left := 300 - before
+	_run(w, left - 1)
+	assert_eq(_units(w, "scavenger").size(), 4)
+	w.step([])
+	assert_eq(_units(w, "scavenger").size(), 5)
+
+
+func test_only_first_research_jumps_pop_blocked_unit() -> void:
+	var a := _capped()
+	var w: World = a[0]
+	w.stock[0].fuel = 1000
+	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames"),
+		Commands.research(0, a[1].id, "salvage_tools")])
+	assert_eq(a[1].queue.size(), 3)
+	_run(w, 5)
+	assert_eq(a[1].queue[0], "pack_frames")
+	assert_eq(a[1].queue[1], "scavenger")
+	assert_eq(a[1].queue[2], "salvage_tools")
+	assert_true(not w.has_research(0, "salvage_tools"))
 
 
 func test_cancel_pops_last_after_jump() -> void:
