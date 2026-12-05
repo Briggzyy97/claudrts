@@ -30,6 +30,10 @@ static func cancel(player: int, building_id: int) -> Dictionary:
 	return {"type": "cancel", "player": player, "building": building_id}
 
 
+static func research(player: int, building_id: int, research_id: String) -> Dictionary:
+	return {"type": "research", "player": player, "building": building_id, "research": research_id}
+
+
 static func rally(player: int, building_id: int, tile: Vector2i) -> Dictionary:
 	return {"type": "rally", "player": player, "building": building_id, "tile": tile}
 

@@ -17,7 +17,7 @@ const METAL := Color("#4a4d52")
 const HEIGHTS := {
 	"hub": 2.95, "shelter": 0.95, "farm": 0.45, "scrapyard": 1.1, "fuel_depot": 1.45,
 	"barracks": 2.05, "watchtower": 3.25, "wall": 0.85,
-	"scavenger": 1.0, "militia": 1.1, "crossbow": 1.0,
+	"workshop": 1.3, "scavenger": 1.0, "militia": 1.1, "crossbow": 1.0,
 }
 
 var _v := PackedVector3Array()

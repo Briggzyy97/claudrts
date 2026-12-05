@@ -298,6 +298,9 @@ func _apply_command(cmd: Dictionary) -> void:
 		"rally":
 			_cmd_rally(player, cmd)
 			return
+		"research":
+			_cmd_research(player, cmd)
+			return
 	var raw_units = cmd.get("units", [])
 	if typeof(raw_units) != TYPE_ARRAY:
 		return
@@ -328,12 +331,39 @@ func _cmd_train(player: int, cmd: Dictionary) -> void:
 		b.queue.append(type)
 
 
+func _cmd_research(player: int, cmd: Dictionary) -> void:
+	var b := owned_building(player, cmd.get("building", null))
+	var id = cmd.get("research", null)
+	if b == null or not b.complete or typeof(id) != TYPE_STRING or not Defs.RESEARCH.has(id):
+		return
+	if not Defs.building_def(b.type).get("researches", []).has(id) or b.queue.size() >= Defs.QUEUE_MAX:
+		return
+	if has_research(player, id) or _research_queued(player, id):
+		return
+	var def: Dictionary = Defs.RESEARCH[id]
+	for req: String in def["requires"]:
+		if not has_research(player, req):
+			return
+	if Economy.pay(self, player, def["cost"]):
+		b.queue.append(id)
+
+
+## Is this research already in the queue of any of the player's buildings?
+func _research_queued(player: int, id: String) -> bool:
+	for eid in sorted_ids():
+		var e := get_entity(eid)
+		if e.kind == "building" and e.owner == player and e.queue.has(id):
+			return true
+	return false
+
+
 func _cmd_cancel(player: int, cmd: Dictionary) -> void:
 	var b := owned_building(player, cmd.get("building", null))
 	if b == null or b.queue.is_empty():
 		return
 	var type: String = b.queue.pop_back()
-	Economy.refund(self, player, Defs.unit_def(type).get("cost", {}))
+	var cost: Dictionary = Defs.RESEARCH[type]["cost"] if Defs.RESEARCH.has(type) else Defs.unit_def(type).get("cost", {})
+	Economy.refund(self, player, cost)
 	if b.queue.is_empty():
 		b.train_timer = 0
 

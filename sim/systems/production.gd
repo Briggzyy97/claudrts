@@ -8,6 +8,9 @@ static func update(world: World) -> void:
 		var b: Entity = world.get_entity(id)
 		if b == null or b.kind != "building" or not b.complete or b.queue.is_empty():
 			continue
+		if Defs.RESEARCH.has(b.queue[0]):
+			_research(world, b)
+			continue
 		var udef: Dictionary = Defs.unit_def(b.queue[0])
 		if udef.is_empty():
 			b.queue.remove_at(0)
@@ -23,6 +26,16 @@ static func update(world: World) -> void:
 			b.train_timer += 1
 		if b.train_timer >= total:
 			_spawn(world, b)
+
+
+## A research head needs no population; on completion it is recorded for the owner.
+static func _research(world: World, b: Entity) -> void:
+	var id: String = b.queue[0]
+	b.train_timer += 1
+	if b.train_timer >= int(Defs.RESEARCH[id]["ticks"]):
+		world.researched[b.owner][id] = true
+		b.queue.remove_at(0)
+		b.train_timer = 0
 
 
 static func _spawn(world: World, b: Entity) -> void:

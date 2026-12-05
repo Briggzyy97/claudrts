@@ -24,7 +24,8 @@ const UNITS := {
 }
 const BUILDINGS := {
 	"hub": {"hp": 2000, "size": 3, "armor": 1, "cost": {"scrap": 300, "fuel": 100}, "build_ticks": 1200, "pop": 5,
-			"dropoff": ["food", "scrap", "fuel", "tech"], "trains": ["scavenger"], "sight": 8},
+			"dropoff": ["food", "scrap", "fuel", "tech"], "trains": ["scavenger"], "sight": 8,
+			"researches": ["salvage_tools", "pack_frames", "irrigation_ditches"]},
 	"shelter": {"hp": 400, "size": 2, "armor": 0, "cost": {"scrap": 30}, "build_ticks": 300, "pop": 5, "sight": 3},
 	"farm": {"hp": 300, "size": 2, "armor": 0, "cost": {"scrap": 60}, "build_ticks": 300, "food": 250, "sight": 2},
 	"scrapyard": {"hp": 600, "size": 2, "armor": 0, "cost": {"scrap": 100}, "build_ticks": 400, "dropoff": ["scrap", "tech"], "sight": 4},
@@ -33,6 +34,9 @@ const BUILDINGS := {
 	"watchtower": {"hp": 700, "size": 1, "armor": 1, "cost": {"scrap": 100, "fuel": 25}, "build_ticks": 500,
 			"attack": 5, "range": 7000, "cooldown": 40, "sight": 10},
 	"wall": {"hp": 900, "size": 1, "armor": 2, "cost": {"scrap": 5}, "build_ticks": 40, "sight": 1},
+	"workshop": {"hp": 800, "size": 2, "armor": 0, "cost": {"scrap": 150}, "build_ticks": 600, "sight": 4,
+			"researches": ["honed_edges", "scrap_plating", "heavy_plating", "tension_strings", "fortified_walls",
+					"signal_lenses"]},
 }
 const UNIT_TAGS := {"scavenger": ["worker"], "militia": ["military", "infantry"], "crossbow": ["military", "ranged"]}
 const BUILDING_TAGS := {"wall": ["defense"], "watchtower": ["defense"]}
