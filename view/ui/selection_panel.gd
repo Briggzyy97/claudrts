@@ -42,7 +42,7 @@ func show_selection(world: World, player: int, ids: Array) -> void:
 static func _signature(ents: Array) -> String:
 	var parts: Array = []
 	for e in ents:
-		parts.append("%d:%s:%s:%d" % [e.id, e.type, str(e.complete), e.queue.size()])
+		parts.append("%d:%s:%s:%s" % [e.id, e.type, str(e.complete), ",".join(e.queue)])
 	return ",".join(parts)
 
 

@@ -276,7 +276,7 @@ func _demo_research() -> void:
 	var ws := _demo_building(local_player, "workshop", hub.tile + Vector2i(5, 0))
 	if ws == null:
 		return
-	world.researched[local_player]["scrap_plating"] = true
+	world.grant_research(local_player, "scrap_plating")
 	world.stock[local_player]["scrap"] += 300  # demo top-up
 	world.stock[local_player]["fuel"] += 150
 	driver.queue(Commands.research(local_player, ws.id, "honed_edges"))

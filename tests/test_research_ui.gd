@@ -40,7 +40,7 @@ func test_workshop_card_lists_its_researches_q_to_s() -> void:
 
 func test_researched_item_hidden_and_keys_shift() -> void:
 	var w := _w()
-	w.researched[0]["salvage_tools"] = true
+	w.grant_research(0, "salvage_tools")
 	var b := CommandCard.buttons_for(w, 0, [1])
 	assert_eq(_summary(b), [["Q", "train", "scavenger"], ["W", "research", "pack_frames"],
 			["E", "research", "irrigation_ditches"]])
@@ -54,7 +54,7 @@ func test_prerequisite_locked_item_disabled_with_reason() -> void:
 	assert_false(heavy.enabled)
 	assert_eq(heavy.reason, "Requires Scrap Plating")
 	assert_true(CommandCard.tooltip_of(heavy).contains("Requires Scrap Plating"))
-	w.researched[0]["scrap_plating"] = true
+	w.grant_research(0, "scrap_plating")
 	var b := CommandCard.buttons_for(w, 0, [2])
 	heavy = CommandCard.button_for_key(b, "W")
 	assert_eq([heavy.type, heavy.enabled, heavy.has("reason")], ["heavy_plating", true, false])

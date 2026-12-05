@@ -33,7 +33,8 @@ static func _research(world: World, b: Entity) -> void:
 	var id: String = b.queue[0]
 	b.train_timer += 1
 	if b.train_timer >= int(Defs.RESEARCH[id]["ticks"]):
-		world.researched[b.owner][id] = true
+		if b.owner >= 0 and b.owner < world.researched.size():
+			world.grant_research(b.owner, id)
 		b.queue.remove_at(0)
 		b.train_timer = 0
 

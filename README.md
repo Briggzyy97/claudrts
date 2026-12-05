@@ -104,7 +104,7 @@ be queued at a time across all your buildings.
 
 | Research | Building | Cost | Time | Requires | Effect |
 | --- | --- | --- | --- | --- | --- |
-| Salvage Tools | Hub | 100 food, 50 scrap | 30 s | none | Workers gather 25% faster (gather time -25%) |
+| Salvage Tools | Hub | 100 food, 50 scrap | 30 s | none | Workers' gather time -25% (40 → 30 ticks) |
 | Pack Frames | Hub | 75 food, 75 scrap | 25 s | none | Workers carry +5 per trip |
 | Irrigation Ditches | Hub | 100 scrap, 25 fuel | 30 s | none | Farms completed afterwards hold +100 food (existing farms are not topped up) |
 | Honed Edges | Workshop | 100 scrap, 50 fuel | 35 s | none | Infantry (militia) +1 attack |

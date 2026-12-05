@@ -64,12 +64,13 @@ static func _train_buttons(world: World, player: int, type: String, selection: A
 		var ok := room and Economy.can_afford(world, player, Defs.unit_def(t)["cost"])
 		out.append({"action": "train", "type": t, "hotkey": TRAIN_KEYS[i], "enabled": ok})
 	var k := trains.size()
+	var queued := queued_research(world, player)
 	for id: String in Defs.building_def(type).get("researches", []):
 		if k >= TRAIN_KEYS.size():
 			break
 		if world.has_research(player, id):
 			continue
-		var reason := research_block_reason(world, player, id, room)
+		var reason := research_block_reason(world, player, id, room, queued)
 		var btn := {"action": "research", "type": id, "hotkey": TRAIN_KEYS[k], "enabled": reason == ""}
 		if reason != "":
 			btn["reason"] = reason
@@ -83,10 +84,10 @@ static func _train_buttons(world: World, player: int, type: String, selection: A
 
 
 ## Why research `id` can't be queued now ("" = it can). `room`: some selected
-## building has queue space.
-static func research_block_reason(world: World, player: int, id: String, room: bool) -> String:
+## building has queue space. `queued`: the player's queued research ids (see queued_research).
+static func research_block_reason(world: World, player: int, id: String, room: bool, queued: Dictionary) -> String:
 	var def: Dictionary = Defs.RESEARCH[id]
-	if research_queued(world, player, id):
+	if queued.has(id):
 		return "Researching"
 	for req: String in def["requires"]:
 		if not world.has_research(player, req):
@@ -98,13 +99,16 @@ static func research_block_reason(world: World, player: int, id: String, room: b
 	return ""
 
 
-## Is `id` queued in any of the player's buildings?
-static func research_queued(world: World, player: int, id: String) -> bool:
+## The research ids queued in any of the player's buildings, as a set (one scan).
+static func queued_research(world: World, player: int) -> Dictionary:
+	var out := {}
 	for eid in world.sorted_ids():
 		var e := world.get_entity(eid)
-		if e.kind == "building" and e.owner == player and e.queue.has(id):
-			return true
-	return false
+		if e.kind == "building" and e.owner == player:
+			for q: String in e.queue:
+				if Defs.RESEARCH.has(q):
+					out[q] = true
+	return out
 
 
 ## The sim command a train / research / cancel button issues for this selection

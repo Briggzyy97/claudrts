@@ -14,7 +14,7 @@ func _gather_setup(research: String) -> Array:  # [world, unit]
 	var u := w.spawn_unit(0, "scavenger", Vector2i(9, 6))
 	var s := w.spawn_resource("scrap_heap", Vector2i(14, 6))
 	if research != "":
-		w.researched[0][research] = true
+		w.grant_research(0, research)
 	w.step([Commands.gather(0, [u.id], s.id)])
 	while u.gather_state != "harvesting":
 		w.step([])
@@ -57,7 +57,7 @@ func test_irrigation_new_farms_250_plus_100() -> void:
 	w.step([Commands.research(0, hub.id, "irrigation_ditches")])
 	_run(w, 600)
 	assert_true(w.has_research(0, "irrigation_ditches"))
-	assert_eq(ws.queue.size(), 0)
+	assert_eq(hub.queue.size(), 0)
 	var f := w.spawn_building(0, "farm", Vector2i(15, 10), false)
 	var b := w.spawn_unit(0, "scavenger", Vector2i(14, 12))
 	w.step([Commands.assist(0, [b.id], f.id)])
@@ -76,7 +76,7 @@ func _duel(attacker_type: String, target_type: String, gap: int, research: Dicti
 	w.spawn_building(1, "hub", Vector2i(30, 30))
 	for p: int in research:
 		for id: String in research[p]:
-			w.researched[p][id] = true
+			w.grant_research(p, id)
 	var a := w.spawn_unit(0, attacker_type, Vector2i(5, 20))
 	var t := w.spawn_unit(1, target_type, Vector2i(5 + gap, 20))
 	w.step([Commands.attack(0, [a.id], t.id)])
@@ -115,7 +115,7 @@ func test_fortified_walls_armor() -> void:
 		w.spawn_building(0, "hub", Vector2i(2, 2))
 		var wall := w.spawn_building(1, "wall", Vector2i(10, 20))
 		for id: String in research:
-			w.researched[1][id] = true
+			w.grant_research(1, id)
 		var m := w.spawn_unit(0, "militia", Vector2i(9, 20))
 		w.step([Commands.attack(0, [m.id], wall.id)])
 		assert_eq(wall.hp, 900 - (2 if research.size() > 0 else 4))
@@ -130,10 +130,10 @@ func test_signal_lenses_tower_range_and_sight() -> void:
 		w.spawn_building(1, "wall", Vector2i(35, 35))
 		var t := w.spawn_unit(1, "scavenger", Vector2i(19, 10))  # 9 tiles away
 		if researched:
-			w.researched[0]["signal_lenses"] = true
+			w.grant_research(0, "signal_lenses")
 		_run(w, 20)
 		res[researched] = [t.hp, w.is_visible(0, Vector2i(22, 10)), w.is_visible(0, Vector2i(23, 10)),
-				w.is_visible(0, Vector2i(20, 10)), w.is_visible(0, Vector2i(21, 10)), tower.id >= 0]
+				w.is_visible(0, Vector2i(20, 10)), w.is_visible(0, Vector2i(21, 10))]
 	assert_eq(res[false][0], 25)
 	assert_eq(res[true][0], 20)
 	assert_false(res[false][1])

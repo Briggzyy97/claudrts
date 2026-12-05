@@ -21,7 +21,8 @@ var researched: Array = []
 # Per-player cache of effect dicts in sorted-research-id order; rebuilt when the
 # player's researched count changes (research is never removed).
 var _fx_cache: Array = []
-var _fx_count: Array = []
+var _fx_version: Array = []  # per player; bumped on every grant/revoke
+var _fx_built: Array = []  # version each cache entry was built at
 var _fx_cache_none: Array = []
 var _disc_cache: Dictionary = {}  # radius -> Array[Vector2i] offsets
 # Ascending entity ids. Replaced (never mutated in place) on add/remove, so a snapshot
@@ -36,7 +37,8 @@ func _init(p_map: GameMap, players: int) -> void:
 		defeated.append(false)
 		researched.append({})
 		_fx_cache.append([])
-		_fx_count.append(0)
+		_fx_version.append(0)
+		_fx_built.append(-1)
 		var ex := PackedByteArray()
 		ex.resize(map.size * map.size)
 		explored.append(ex)
@@ -49,19 +51,35 @@ func has_research(player: int, id: String) -> bool:
 	return researched[player].has(id)
 
 
+## Record a completed research. No-op for an invalid player or research id.
+func grant_research(player: int, id: String) -> void:
+	if player < 0 or player >= researched.size() or not Defs.RESEARCH.has(id):
+		return
+	researched[player][id] = true
+	_fx_version[player] += 1
+
+
+## Remove a research (and its effects). No-op for an invalid player or id.
+func revoke_research(player: int, id: String) -> void:
+	if player < 0 or player >= researched.size() or not Defs.RESEARCH.has(id):
+		return
+	researched[player].erase(id)
+	_fx_version[player] += 1
+
+
 ## Effects of the player's completed research, ordered by research id. Shared: do not mutate.
 func research_effects(player: int) -> Array:
 	if player < 0 or player >= researched.size():
 		return _fx_cache_none
 	var done: Dictionary = researched[player]
-	if done.size() != _fx_count[player]:
+	if _fx_built[player] != _fx_version[player]:
 		var ids: Array = done.keys()
 		ids.sort()
 		var out: Array = []
 		for rid in ids:
 			out.append_array(Defs.RESEARCH.get(rid, {}).get("effects", []))
 		_fx_cache[player] = out
-		_fx_count[player] = done.size()
+		_fx_built[player] = _fx_version[player]
 	return _fx_cache[player]
 
 

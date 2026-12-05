@@ -96,6 +96,6 @@ func test_already_researched_rejected() -> void:
 	var a := _setup()
 	var w: World = a[0]
 	var hub: Entity = a[1]
-	w.researched[0]["pack_frames"] = true
+	w.grant_research(0, "pack_frames")
 	w.step([Commands.research(0, hub.id, "pack_frames")])
 	assert_eq(hub.queue.size(), 0)
