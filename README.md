@@ -78,10 +78,15 @@ through commands or a sim-side hook.
 | Right-click a resource node / own farm | Gather from it (scavengers carry loads back to a drop-off) |
 | Right-click an enemy unit or building | Attack it |
 | Right-click own unfinished building | Help build it (scavengers assist) |
+| T, then left-click ground or the minimap | Attack-move: selected military units walk there and fight any hostile they meet, then resume (Shift keeps the mode; Esc / right-click cancels). Does nothing without own military selected; starting a building placement cancels it |
+| Minimap (bottom-left) | Left-click / drag moves the camera; right-click issues the order a world right-click would (move, attack-move in T mode, rally point); alert pings flash on it |
+| Period (.) | Select the next idle worker and centre the camera on it (the HUD "Idle: N" button does the same) |
+| Ctrl + Period | Select all idle workers |
+| Space | Jump the camera to the latest under-attack / lost-unit alert |
 | Command card buttons | Click, or use the hotkey printed on the button |
 | Q W E R / A S D F / Z (scavengers selected) | Build: Q shelter, W farm, E scrapyard, R fuel depot, A barracks, S watchtower, D wall, F hub, Z workshop |
 | Q / W (production building selected) | Train the first / second unit the building offers (barracks: Q militia, W crossbow; hub: Q scavenger). With several buildings selected, each order goes to the one with the shortest queue |
-| Q W E R A S D F Z C V (hub / workshop selected) | Train buttons first, then one button per research not yet done (see Research & upgrades) |
+| Q W E R A S D F Z C V (hub / workshop selected) | Train buttons first, then one button per research. Research keys are stable: a finished research leaves its slot empty instead of shifting later keys (see Research & upgrades) |
 | X | Cancel the last queued unit or research (several buildings: in the one with the longest queue) |
 | Placing a building | Placement ghost follows the cursor (red = can't build). Left-click places, Shift + left-click keeps placing, right-click / Esc cancels |
 | Ctrl + 1..9 | Assign the current selection to a control group (units, or buildings of one type) |
@@ -93,6 +98,15 @@ through commands or a sim-side hook.
 
 WASD panning was removed on purpose: W, A, S and D are command-card hotkeys (W farm / train, A barracks,
 S watchtower, D wall), so they would pan and order at once. Use the arrow keys or the screen edge.
+
+### Quality of life
+
+- **Attack-move** (T): units fight what they meet on the way instead of walking past it.
+- **Minimap**: terrain, fog, your units and buildings, visible enemies, explored enemy buildings and resources; click or drag to move the camera, right-click to order, pings mark alerts.
+- **Idle workers**: the HUD "Idle: N" button, Period (next) and Ctrl + Period (all).
+- **Alerts**: a banner and minimap ping when your units or base are hit, and when an own unit or building is lost (a depleted farm vanishing is not an alert). Space jumps to the latest.
+- **Research never stalls behind a full population**: if a unit at the head of a production queue is blocked by the population cap, the next queued research trains meanwhile ("Waiting for population - researching <Name>").
+- **Stable research hotkeys**: each research keeps the same key; finished ones just leave a gap.
 
 ### Research & upgrades
 
@@ -194,7 +208,7 @@ Headless machines need a virtual X server:
 
 ```bash
 xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
-  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--cam-height=H]
+  -s tools/screenshot.gd -- --out=/tmp/shot.png [--seed=N] [--demo-gather] [--demo-select] [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--demo-minimap] [--demo-hud] [--cam-height=H]
 ```
 
 (If Vulkan is unavailable, use `--rendering-method gl_compatibility` instead of `--rendering-driver vulkan`.)
@@ -212,4 +226,5 @@ xvfb-run -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan \
 | `--demo-build` | Player 0's scavengers build a barracks near the hub, which then trains 2 militia (fast-forwarded, up to 6000 ticks; tops up scrap so both are affordable). Screenshot tool only |
 | `--demo-battle` | 8 militia + 4 crossbows per side meet at the map centre, fast-forwarded 15 s so health bars show mid-fight (screenshot tool only) |
 | `--demo-enclave` | Near player 0's hub: a neutral Signal Keepers enclave with its five guards, a neutral Dam Wardens enclave half captured by three militia (capture bar ~50%), an owned Bone Riders enclave with Beast Taming researched and a Bone Rider training (selected), an owned Rail Clan (HUD "Rail ready"), a neutral Foundry, a Bone Rider and a War Rig (screenshot tool only) |
+| `--demo-hud` | Full HUD check: minimap, the "Idle: N" button with a count, and an under-attack banner raised by an enemy militia hitting a scavenger (screenshot tool only) |
 | `--cam-height=H` | Camera height in metres (12–60) for the capture |

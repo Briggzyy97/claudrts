@@ -38,6 +38,7 @@ func _ready() -> void:
 	var demo_research := false
 	var demo_enclave := false
 	var demo_minimap := false
+	var demo_hud := false
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -60,6 +61,8 @@ func _ready() -> void:
 			demo_enclave = true
 		elif arg == "--demo-minimap":
 			demo_minimap = true
+		elif arg == "--demo-hud":
+			demo_hud = true
 		elif arg.begins_with("--raid="):
 			var secs := arg.substr("--raid=".length())
 			if secs.is_valid_int() and int(secs) > 0:
@@ -102,6 +105,8 @@ func _ready() -> void:
 		_demo_enclave()
 	if demo_minimap and screenshot_mode:
 		_demo_minimap()
+	if demo_hud and screenshot_mode:
+		_demo_hud()
 	_sync_view()
 	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode) or (demo_research and screenshot_mode) \
 			or (demo_enclave and screenshot_mode) or (demo_minimap and screenshot_mode):
@@ -456,6 +461,30 @@ func _demo_minimap() -> void:
 	camera.look_at_ground(Vector3(look.x, 0.0, look.y))
 	if eb != null:
 		minimap.ping(Vector2(eb.pos) / 1000.0, 60.0)
+
+
+## Screenshot-only HUD check: the start scavengers are idle (HUD "Idle: N"), and an
+## enemy militia hits one so the under-attack
+## banner and a minimap ping show.
+func _demo_hud() -> void:
+	driver.advance(driver.tick_length())
+	alerts.update(world, local_player, world.tick)  # baseline before the damage
+	var scavs := _own_scavengers()
+	if scavs.is_empty():
+		return
+	var victim: Entity = world.get_entity(scavs[0])
+	var foe := _demo_unit(1 - local_player, "militia", Fx.to_tile(victim.pos) + Vector2i(2, 0))
+	if foe == null:
+		return
+	driver.queue(Commands.attack(1 - local_player, [foe.id], victim.id))
+	for i in 120:
+		driver.advance(driver.tick_length())
+		if victim.hp < victim.max_hp:
+			break
+	driver.queue(Commands.stop(1 - local_player, [foe.id]))
+	driver.advance(driver.tick_length())
+	_sync_alerts()
+	_alert_until_ms += 120000  # software rendering is slow: keep the banner up for the capture
 
 
 func _find_hub(player: int) -> Entity:

@@ -171,3 +171,14 @@ func test_placement_valid_requires_place_and_afford() -> void:
 	assert_true(Placement.is_valid(w, 0, "barracks", Vector2i(3, 6)))
 	assert_false(Placement.is_valid(w, 0, "barracks", Vector2i(30, 30)), "unexplored")
 	assert_false(Placement.is_valid(w, 0, "hub", Vector2i(3, 6)), "unaffordable")
+
+
+func test_has_own_military_gates_attack_move_key() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	var sc := w.spawn_unit(0, "scavenger", Vector2i(5, 5))
+	var mi := w.spawn_unit(0, "militia", Vector2i(6, 5))
+	var en := w.spawn_unit(1, "militia", Vector2i(9, 9))
+	assert_false(OrderLogic.has_own_military(w, 0, []))
+	assert_false(OrderLogic.has_own_military(w, 0, [sc.id]))
+	assert_false(OrderLogic.has_own_military(w, 0, [en.id]))
+	assert_true(OrderLogic.has_own_military(w, 0, [sc.id, mi.id]))

@@ -71,9 +71,11 @@ static func _train_buttons(world: World, player: int, type: String, selection: A
 			continue
 		var ok := room and Economy.can_afford(world, player, Defs.unit_def(t)["cost"])
 		out.append({"action": "train", "type": t, "hotkey": TRAIN_KEYS[i], "enabled": ok})
-	var k := trains.size()
 	var queued := queued_research(world, player)
-	for id: String in Defs.building_def(type).get("researches", []):
+	var researches: Array = Defs.building_def(type).get("researches", [])
+	for i in researches.size():
+		var id: String = researches[i]
+		var k := trains.size() + i  # stable: a researched item leaves its key unused
 		if k >= TRAIN_KEYS.size():
 			break
 		if world.has_research(player, id):
@@ -83,7 +85,6 @@ static func _train_buttons(world: World, player: int, type: String, selection: A
 		if reason != "":
 			btn["reason"] = reason
 		out.append(btn)
-		k += 1
 	var c := cancel_target(world, selection)
 	if c >= 0:
 		var q: Array = world.get_entity(c).queue
@@ -146,6 +147,8 @@ static func effect_lines(id: String) -> Array:
 	for fx: Dictionary in Defs.RESEARCH.get(id, {}).get("effects", []):
 		var stat: String = fx["stat"]
 		var who: String = MATCH_NAMES.get(fx["match"], UiStyle.display_name(fx["match"]).to_lower() + "s")
+		if fx["match"] == "farm" and stat == "food":
+			who = "new farms"  # the bonus applies to farms built after the research
 		var parts: Array = []
 		var add: int = fx.get("add", 0)
 		var pct: int = fx.get("pct", 0)

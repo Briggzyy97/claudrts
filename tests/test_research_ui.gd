@@ -38,12 +38,13 @@ func test_workshop_card_lists_its_researches_q_to_s() -> void:
 	assert_eq(b.map(func(x): return x.hotkey), ["Q", "W", "E", "R", "A", "S"])
 
 
-func test_researched_item_hidden_and_keys_shift() -> void:
+func test_researched_item_hidden_and_keys_stay_stable() -> void:
 	var w := _w()
 	w.grant_research(0, "salvage_tools")
 	var b := CommandCard.buttons_for(w, 0, [1])
-	assert_eq(_summary(b), [["Q", "train", "scavenger"], ["W", "research", "pack_frames"],
-			["E", "research", "irrigation_ditches"]])
+	assert_eq(_summary(b), [["Q", "train", "scavenger"], ["E", "research", "pack_frames"],
+			["R", "research", "irrigation_ditches"]])
+	assert_true(CommandCard.button_for_key(b, "W").is_empty(), "researched slot left unused")
 
 
 func test_prerequisite_locked_item_disabled_with_reason() -> void:
@@ -56,7 +57,7 @@ func test_prerequisite_locked_item_disabled_with_reason() -> void:
 	assert_true(CommandCard.tooltip_of(heavy).contains("Requires Scrap Plating"))
 	w.grant_research(0, "scrap_plating")
 	var b := CommandCard.buttons_for(w, 0, [2])
-	heavy = CommandCard.button_for_key(b, "W")
+	heavy = CommandCard.button_for_key(b, "E")  # key stays put when scrap_plating (W) is done
 	assert_eq([heavy.type, heavy.enabled, heavy.has("reason")], ["heavy_plating", true, false])
 
 
@@ -105,7 +106,7 @@ func test_effect_text_generated_from_effects() -> void:
 	assert_eq(CommandCard.effect_lines("scrap_plating"), ["+1 armor for military units"])
 	assert_eq(CommandCard.effect_lines("salvage_tools"), ["−25% gather time for workers"])
 	assert_eq(CommandCard.effect_lines("signal_lenses"), ["+2 range for watchtowers", "+2 sight for watchtowers"])
-	assert_eq(CommandCard.effect_lines("irrigation_ditches"), ["+100 food for farms"])
+	assert_eq(CommandCard.effect_lines("irrigation_ditches"), ["+100 food for new farms"])
 	assert_eq(CommandCard.effect_lines("tension_strings"), ["+1 range for ranged units", "+1 attack for ranged units"])
 
 

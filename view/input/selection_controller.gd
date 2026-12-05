@@ -134,10 +134,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
 		return
 	if code == KEY_T and not k.shift_pressed:
-		if _owns_selection() and not _units_selected().is_empty():
-			attack_move_mode = true
-			if placement != null and placement.active():
-				placement.cancel()
+		if not OrderLogic.has_own_military(game.world, game.local_player, selected):
+			return  # nothing to attack-move: leave T unconsumed
+		attack_move_mode = true
+		if placement != null and placement.active():
+			placement.cancel()
 		get_viewport().set_input_as_handled()
 		return
 	var key := OS.get_keycode_string(code)
@@ -150,6 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Period / HUD Idle button: select the next idle worker after the selected single
 ## worker (cycling by id) and centre the camera on it; `all` selects every idle worker.
 func select_idle(all: bool = false) -> void:
+	attack_move_mode = false
 	var ids := IdleLogic.idle_workers(game.world, game.local_player)
 	if ids.is_empty():
 		return
@@ -175,6 +177,7 @@ func activate(b: Dictionary) -> void:
 	var p: int = game.local_player
 	match b.action:
 		"build":
+			attack_move_mode = false
 			if placement != null:
 				_cursor_pinned = false
 				placement.begin(b.type)

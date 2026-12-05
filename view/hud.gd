@@ -35,14 +35,14 @@ func _ready() -> void:
 	row.add_child(_stat(Color(0.9, 0.85, 0.75), "Pop"))
 	_pop_label = row.get_child(row.get_child_count() - 1).get_child(1)
 	_rail_label = UiStyle.label("", 18, UiStyle.RESEARCH.lightened(0.35))
-	_rail_label.tooltip_text = "Rail Link: right-click one of your stations with units near another"
+	_rail_label.tooltip_text = "Rail Link: right-click your Hub or an owned enclave to send units standing near another station"
 	_rail_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_rail_label.visible = false
 	row.add_child(_rail_label)
 	_idle_button = Button.new()
 	_idle_button.focus_mode = Control.FOCUS_NONE  # Space/Enter never re-trigger it
 	_idle_button.add_theme_font_size_override("font_size", 18)
-	_idle_button.tooltip_text = "Select next idle worker (. ; Ctrl+. selects all)"
+	_idle_button.tooltip_text = "Idle workers: . selects next, Ctrl+. selects all"
 	_idle_button.pressed.connect(func() -> void: idle_pressed.emit())
 	row.add_child(_idle_button)
 	_set_idle_count(0)

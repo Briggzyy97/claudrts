@@ -248,3 +248,11 @@ static func attack_move_commands(world: World, player: int, selection: Array, ti
 	if ids.is_empty():
 		return []
 	return [Commands.attack_move(player, ids, tile)]
+
+
+## True when the selection holds at least one of the player's military units (T mode).
+static func has_own_military(world: World, player: int, selection: Array) -> bool:
+	for id: int in world.owned_units(player, selection):
+		if Defs.unit_def(world.get_entity(id).type).get("military", false):
+			return true
+	return false

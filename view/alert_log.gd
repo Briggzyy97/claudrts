@@ -9,18 +9,25 @@ const WINDOW := 200  # ticks (10 s at 20 Hz)
 var latest: Dictionary = {}  # last raised alert, {} until one exists
 var _hp: Dictionary = {}  # id -> hp of the player's own entities
 var _recent: Array = []  # alerts raised within WINDOW
+var _last: Dictionary = {}  # id -> {tile, kind, farm_empty} of the player's own entities
+var _last_tick := -1  # tick of the previous update; repeated calls on the same tick are skipped
 
 
 ## Returns the alerts newly raised this call: {tile: Vector2i, kind, tick}.
 func update(world: World, player: int, now_ticks: int) -> Array:
 	var out: Array = []
+	if now_ticks == _last_tick:
+		return out
+	_last_tick = now_ticks
 	_recent = _recent.filter(func(a): return now_ticks - a.tick < WINDOW)
 	var snap: Dictionary = {}
+	var last: Dictionary = {}
 	for id in world.sorted_ids():
 		var e: Entity = world.entities[id]
 		if e.owner != player or (e.kind != "unit" and e.kind != "building"):
 			continue
 		snap[id] = e.hp
+		last[id] = {"tile": _tile_of(e), "kind": e.kind, "farm_empty": e.type == "farm" and e.amount <= 0}
 		if not _hp.has(id) or e.hp >= _hp[id]:
 			continue
 		if not _hostile_source(world, e, player):
@@ -32,7 +39,19 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		_recent.append(alert)
 		out.append(alert)
 		latest = alert
+	# Own entities that vanished since the last call: killed (a depleted farm is expected).
+	for id in _last:
+		if last.has(id):
+			continue
+		var gone: Dictionary = _last[id]
+		if gone.farm_empty or _throttled(gone.tile):
+			continue
+		var alert := {"tile": gone.tile, "kind": gone.kind, "tick": now_ticks}
+		_recent.append(alert)
+		out.append(alert)
+		latest = alert
 	_hp = snap
+	_last = last
 	return out
 
 

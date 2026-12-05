@@ -84,7 +84,7 @@ func test_enemy_and_neutral_damage_never_alerts() -> void:
 	assert_eq(log.latest, {})
 
 
-func test_healing_and_friendly_fire_and_removal_do_not_alert() -> void:
+func test_healing_and_friendly_fire_do_not_alert() -> void:
 	var w := _w()
 	var s := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
 	var f := w.spawn_unit(0, "militia", Vector2i(12, 10))
@@ -96,5 +96,50 @@ func test_healing_and_friendly_fire_and_removal_do_not_alert() -> void:
 	s.hp -= 1
 	s.last_attacker = f.id  # own unit as attacker is not hostile
 	assert_eq(log.update(w, 0, 20).size(), 0, "own attacker")
+
+
+func test_one_shot_killed_unit_alerts_at_last_tile() -> void:
+	var w := _w()
+	var s := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
 	w.remove_entity(s.id)
-	assert_eq(log.update(w, 0, 30).size(), 0, "removed")
+	var a := log.update(w, 0, 1)
+	assert_eq(a.size(), 1)
+	assert_eq([a[0].kind, a[0].tile], ["unit", Vector2i(10, 10)])
+	assert_eq(log.latest.tile, Vector2i(10, 10))
+
+
+func test_destroyed_building_alerts_but_depleted_farm_does_not() -> void:
+	var w := _w()
+	var farm := w.spawn_building(0, "farm", Vector2i(10, 10))
+	farm.amount = 0
+	var rax := w.spawn_building(0, "barracks", Vector2i(40, 40))
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	w.remove_entity(farm.id)
+	assert_eq(log.update(w, 0, 1).size(), 0, "depleted farm")
+	w.remove_entity(rax.id)
+	var a := log.update(w, 0, 2)
+	assert_eq(a.size(), 1)
+	assert_eq([a[0].kind, a[0].tile], ["building", Vector2i(40, 40)])
+
+
+func test_farm_with_food_left_destroyed_alerts() -> void:
+	var w := _w()
+	var farm := w.spawn_building(0, "farm", Vector2i(10, 10))
+	farm.amount = 120
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	w.remove_entity(farm.id)
+	assert_eq(log.update(w, 0, 1).size(), 1)
+
+
+func test_same_tick_update_is_skipped() -> void:
+	var w := _w()
+	var s := w.spawn_unit(0, "scavenger", Vector2i(10, 10))
+	var log := AlertLog.new()
+	log.update(w, 0, 5)
+	w.remove_entity(s.id)
+	assert_eq(log.update(w, 0, 5).size(), 0, "tick not advanced")
+	assert_eq(log.update(w, 0, 6).size(), 1)
