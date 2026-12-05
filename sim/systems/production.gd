@@ -20,6 +20,15 @@ static func update(world: World) -> void:
 			b.train_timer = 0
 			continue
 		var total: int = udef["train_ticks"]
+		if b.train_timer == 0 and Economy.pop_used(world, b.owner) >= Economy.pop_cap(world, b.owner):
+			# Research never waits behind a pop-blocked, not-yet-started unit.
+			var ri := _first_research_index(b)
+			if ri > 0:
+				var rid: String = b.queue[ri]
+				b.queue.remove_at(ri)
+				b.queue.insert(0, rid)
+				_research(world, b)
+			continue
 		# Population is checked every tick: training pauses mid-way while the player is at
 		# the cap, and a finished unit held at train_ticks (no free ring tile) also waits
 		# here, so it never spawns over the cap when the ring opens.
@@ -46,6 +55,13 @@ static func _drop_suspended(world: World, b: Entity) -> void:
 		if i == 0:
 			b.train_timer = 0
 	b.queue = kept
+
+
+static func _first_research_index(b: Entity) -> int:
+	for i in b.queue.size():
+		if Defs.RESEARCH.has(b.queue[i]):
+			return i
+	return -1
 
 
 ## A research head needs no population; on completion it is recorded for the owner.

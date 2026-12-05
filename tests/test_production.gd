@@ -138,3 +138,77 @@ func test_held_unit_does_not_spawn_over_pop_cap() -> void:
 	w.step([])
 	assert_eq(_units(w, "scavenger").size(), 5)
 	assert_eq(hub.train_timer, 0)
+
+
+func _capped() -> Array:
+	var a := _setup()
+	var w: World = a[0]
+	w.stock[0].food = 1000
+	w.stock[0].scrap = 1000
+	for i in 5:
+		w.spawn_unit(0, "scavenger", Vector2i(1, i))
+	return a
+
+
+func test_research_jumps_pop_blocked_unit() -> void:
+	var a := _capped()
+	var w: World = a[0]
+	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames")])
+	assert_eq(a[1].queue.size(), 2)
+	_run(w, 505)
+	assert_true(w.has_research(0, "pack_frames"))
+	assert_eq(a[1].queue.size(), 1)
+	assert_eq(a[1].queue[0], "scavenger")
+	assert_eq(_units(w, "scavenger").size(), 5)
+
+
+func test_blocked_unit_trains_after_pop_frees() -> void:
+	var a := _capped()
+	var w: World = a[0]
+	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames")])
+	_run(w, 505)
+	var s := w.spawn_building(0, "shelter", Vector2i(20, 20), false)
+	s.progress = 299
+	var b := w.spawn_unit(0, "scavenger", Vector2i(19, 20))
+	w.step([Commands.assist(0, [b.id], s.id)])
+	_run(w, 340)
+	assert_eq(_units(w, "scavenger").size(), 7)
+	assert_true(a[1].queue.is_empty())
+
+
+func test_research_alone_and_unblocked_order_unchanged() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.stock[0].food = 1000
+	w.stock[0].scrap = 1000
+	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames")])
+	assert_eq(a[1].queue[0], "scavenger")
+	_run(w, 305)
+	assert_eq(a[1].queue[0], "pack_frames")
+	assert_eq(_units(w, "scavenger").size(), 1)
+
+
+func test_mid_training_unit_keeps_place_when_capped() -> void:
+	var a := _setup()
+	var w: World = a[0]
+	w.stock[0].food = 1000
+	w.stock[0].scrap = 1000
+	for i in 4:
+		w.spawn_unit(0, "scavenger", Vector2i(1, i))
+	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames")])
+	_run(w, 100)
+	w.spawn_unit(0, "scavenger", Vector2i(1, 9))  # now capped mid-training
+	_run(w, 50)
+	assert_eq(a[1].queue[0], "scavenger")
+	assert_true(a[1].train_timer > 0)
+
+
+func test_cancel_pops_last_after_jump() -> void:
+	var a := _capped()
+	var w: World = a[0]
+	w.step([Commands.train(0, a[1].id, "scavenger"), Commands.research(0, a[1].id, "pack_frames")])
+	_run(w, 10)
+	assert_eq(a[1].queue[0], "pack_frames")
+	w.step([Commands.cancel(0, a[1].id)])
+	assert_eq(a[1].queue.size(), 1)
+	assert_eq(a[1].queue[0], "pack_frames")
