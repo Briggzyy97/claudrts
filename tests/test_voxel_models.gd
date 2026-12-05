@@ -195,17 +195,20 @@ func test_incomplete_building_uses_reveal_material() -> void:
 	ev.free()
 
 
-## After warm_meshes every registered type is cached: _mesh() builds nothing new
+## After warm_meshes every entity type is cached (not MapView's nature props): _mesh() builds nothing new
 ## and returns the same mesh; drawn heights match the model heights.
 func test_warm_meshes_prebuilds_every_type() -> void:
 	var ev := EntityView.new()
 	ev.warm_meshes()
 	var n := ev._meshes.size()
-	for k in VoxelModels.types():
+	for k in EntityView.warm_types():
 		assert_true(ev._meshes.has(k), "%s cached" % k)
 		var m: Mesh = ev._meshes.get(k)
 		assert_true(ev._mesh(k) == m, "%s is a cache hit" % k)
 	assert_eq(ev._meshes.size(), n)
+	for k in NatureModels.PROPS:
+		assert_false(ev._meshes.has(k), "%s (MapView prop) not warmed" % k)
+	assert_true(ev._meshes.has("site") and ev._meshes.has("scrap_heap"), "site and resources warmed")
 	for k in ["hub", "militia", "watchtower"]:
 		assert_true(absf(ev._heights[k] - VoxelModels.height(k)) < 1e-4, "%s height" % k)
 	ev.free()

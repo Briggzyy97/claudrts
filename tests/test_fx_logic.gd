@@ -220,3 +220,48 @@ func test_melee_shot_has_no_projectile_and_caps() -> void:
 	assert_true(fx.count("dust") <= FxView.MAX_DUST)
 	assert_true(fx.count("debris") <= FxView.MAX_DEBRIS)
 	fx.free()
+
+
+func test_projectile_ignores_teleported_target() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	var c := w.spawn_unit(0, "crossbow", Vector2i(5, 5))
+	var t := w.spawn_unit(0, "militia", Vector2i(10, 5))  # own: always seen
+	w.step([])
+	var fx := FxView.new()
+	fx.player = 0
+	fx.play([{"type": "shot", "from": Vector2(c.pos), "to_id": t.id, "to": Vector2(t.pos), "ranged": true}], w)
+	var before := fx.projectile_goal(0)
+	t.pos += Vector2i(10000, 0)  # Rail Link jump: still seen, 10 tiles away
+	t.prev_pos = t.pos
+	fx.advance(0.01, w)
+	assert_eq(fx.projectile_goal(0), before)
+	t.pos += Vector2i(0, 50)  # walking afterwards does not resume homing either
+	t.prev_pos = t.pos - Vector2i(0, 50)
+	fx.advance(0.01, w)
+	assert_eq(fx.projectile_goal(0), before)
+	fx.free()
+
+
+func test_effects_pooled_and_capped() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	w.step([])
+	var fx := FxView.new()
+	fx.player = 0
+	var evs: Array = []
+	for i in 300:
+		evs.append({"type": "dust", "at": Vector2(5500 + i, 5500)})
+	fx.play(evs, w)
+	var cap := FxView.MAX_PROJECTILES + FxView.MAX_SPARKS + FxView.MAX_DUST + FxView.MAX_DEBRIS \
+			+ FxView.MAX_PUFFS + FxView.MAX_SMOKE
+	assert_true(fx.get_child_count() <= cap, "children within caps")
+	assert_true(fx.count("dust") <= FxView.MAX_DUST)
+	var first := {}
+	for ch in fx.get_children():
+		first[ch.get_instance_id()] = true
+	for round in 5:
+		fx.advance(0.3, w)
+		fx.play(evs, w)
+	assert_true(fx.get_child_count() <= cap, "still within caps")
+	for ch in fx.get_children():
+		assert_true(first.has(ch.get_instance_id()), "dust nodes reused, not reallocated")
+	fx.free()

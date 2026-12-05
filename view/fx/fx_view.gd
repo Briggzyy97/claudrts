@@ -20,13 +20,21 @@ const BOLT_ARC := 0.2  # peak height per metre of flight (clears unit health bar
 const BOLT_START_Y := 0.55
 const BOLT_END_Y := 0.45
 const DEBRIS_SMOKE_TIME := 3.0
+const HOME_JUMP := 1.5  # m: a target whose position jumps further in one frame (Rail Link) is not followed
+const DUST_SOFT_CAP := MAX_DUST * 3 / 4  # walking dust is skipped above this many live puffs
 
 var player := 0
 var entity_view: EntityView  # optional: building top heights and the shared ring mesh
 
-var _projectiles: Array = []  # [{node, pos: Vector3, goal: Vector3, to_id, traveled, h0, spark}]
-var _bursts := {"spark": [], "dust": [], "debris": [], "puff": []}  # kind -> [{node, age, life}]
+var _projectiles: Array = []  # [{node, pos: Vector3, goal: Vector3, to_id, traveled, h0, spark, homing}]
+var _bolt_pool: Array = []  # idle bolt MeshInstance3Ds
+## kind -> [{node, age, life, active, smoke?}]: nodes are created up to the kind's cap,
+## then reused in place (restarted); nothing is freed during play.
+var _pools := {"spark": [], "dust": [], "debris": [], "puff": []}
 var _smoke: Dictionary = {}  # building id -> {node, kind}
+var _smoke_pool: Array = []  # idle smoke column CPUParticles3Ds
+var _grads: Dictionary = {}
+var _curves: Dictionary = {}
 var _rings: Dictionary = {}  # enclave id -> MeshInstance3D
 var _mats: Dictionary = {}
 var _meshes: Dictionary = {}
@@ -52,41 +60,54 @@ func play(events: Array, world: World) -> void:
 			"died":
 				_dust(_ground(ev.at, 0.05), 8)
 			"dust":
-				_dust(_ground(ev.at, 0.05), 3)
+				if count("dust") < DUST_SOFT_CAP:
+					_dust(_ground(ev.at, 0.05), 3)
 			"completed":
 				_puff(_ground(ev.at, 0.1), ev.footprint)
 			"destroyed":
 				_debris(_ground(ev.at, 0.3), ev.footprint)
 
 
-## Per frame: bolts home on their target while it is seen, bursts age out.
+## Per frame: bolts home on their target while it is seen (not across a teleport),
+## bursts age out and go back to their pool.
 func advance(delta: float, world: World) -> void:
 	var i := 0
 	while i < _projectiles.size():
 		var p: Dictionary = _projectiles[i]
-		var t := world.get_entity(p.to_id) if world != null else null
-		if t != null and FxLogic.seen_by(world, player, t):
-			p.goal = _ground(Vector2(t.prev_pos).lerp(Vector2(t.pos), 0.5), BOLT_END_Y)
+		if p.homing:
+			_rehome(p, world)
 		if _fly(p, delta):
 			if p.spark:
 				_spark(p.goal)
-			p.node.queue_free()
+			p.node.visible = false
+			_bolt_pool.append(p.node)
 			_projectiles.remove_at(i)
 			continue
 		i += 1
-	for kind in _bursts:
-		var list: Array = _bursts[kind]
-		var j := 0
-		while j < list.size():
-			var b: Dictionary = list[j]
-			b.age += delta
-			if kind == "debris" and b.age >= DEBRIS_SMOKE_TIME:
-				b.node.get_child(1).emitting = false
-			if b.age >= b.life:
-				b.node.queue_free()
-				list.remove_at(j)
+	for kind in _pools:
+		for b in _pools[kind]:
+			if not b.active:
 				continue
-			j += 1
+			b.age += delta
+			if b.has("smoke") and b.age >= DEBRIS_SMOKE_TIME:
+				b.smoke.emitting = false
+			if b.age >= b.life:
+				b.active = false
+
+
+func _rehome(p: Dictionary, world: World) -> void:
+	var t := world.get_entity(p.to_id) if world != null else null
+	if t == null or not FxLogic.seen_by(world, player, t):
+		return
+	if Vector2(t.pos - t.prev_pos).length() > float(UnitAnimator.MAX_STEP_MILLI):
+		p.homing = false
+		return
+	var g := _ground(Vector2(t.prev_pos).lerp(Vector2(t.pos), 0.5), BOLT_END_Y)
+	var goal: Vector3 = p.goal
+	if Vector2(g.x - goal.x, g.z - goal.z).length() > HOME_JUMP:
+		p.homing = false
+		return
+	p.goal = g
 
 
 func projectile_count() -> int:
@@ -103,7 +124,11 @@ func count(kind: String) -> int:
 		return _smoke.size()
 	if kind == "ring":
 		return _rings.size()
-	return _bursts.get(kind, []).size()
+	var n := 0
+	for b in _pools.get(kind, []):
+		if b.active:
+			n += 1
+	return n
 
 
 ## Smoke columns: damaged buildings dark from the roof, working ones light from a
@@ -116,7 +141,8 @@ func set_smoke(damaged: Array, working: Array, world: World) -> void:
 		want[id] = "dark"
 	for id in _smoke.keys():
 		if want.get(id, "") != _smoke[id].kind:
-			_smoke[id].node.queue_free()
+			_smoke[id].node.emitting = false
+			_smoke_pool.append(_smoke[id].node)
 			_smoke.erase(id)
 	for id in want:
 		if _smoke.has(id) or _smoke.size() >= MAX_SMOKE:
@@ -129,8 +155,11 @@ func set_smoke(damaged: Array, working: Array, world: World) -> void:
 		var at := _ground(Vector2(e.pos), top)
 		if want[id] == "light":
 			at += Vector3(fp * 0.25, 0.0, -fp * 0.25)
-		var node := _smoke_column(want[id] == "dark", fp)
-		add_child(node)
+		var node: CPUParticles3D = _smoke_pool.pop_back() if not _smoke_pool.is_empty() else null
+		if node == null:
+			node = _particles(12, 2.2, 0.17, "soft")
+			add_child(node)
+		_config_smoke(node, want[id] == "dark", fp)
 		node.position = at
 		_start(node)
 		_smoke[id] = {"node": node, "kind": want[id]}
@@ -168,21 +197,24 @@ func set_capture(world: World) -> void:
 
 func _spawn_bolt(ev: Dictionary, world: World) -> void:
 	if _projectiles.size() >= MAX_PROJECTILES:
-		_projectiles[0].node.queue_free()
+		_bolt_pool.append(_projectiles[0].node)
 		_projectiles.remove_at(0)
 	var h0 := BOLT_START_Y
 	var src := world.get_entity(ev.get("from_id", -1)) if world != null else null
 	if src != null and src.kind == "building":
 		h0 = _top(src) * 0.9
 	var start := _ground(ev.from, h0)
-	var node := MeshInstance3D.new()
-	node.mesh = _bolt_mesh()
-	node.material_override = _material("bolt", Color(1.0, 0.9, 0.65), 1.6)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	var node: MeshInstance3D = _bolt_pool.pop_back() if not _bolt_pool.is_empty() else null
+	if node == null:
+		node = MeshInstance3D.new()
+		node.mesh = _bolt_mesh()
+		node.material_override = _material("bolt", Color(1.0, 0.9, 0.65), 1.6)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+	node.visible = true
 	node.position = start
 	var p := {"node": node, "pos": start, "goal": _ground(ev.to, BOLT_END_Y), "to_id": ev.to_id,
-			"traveled": 0.0, "h0": h0, "spark": false}
+			"traveled": 0.0, "h0": h0, "spark": false, "homing": true}
 	_projectiles.append(p)
 	_fly(p, 0.0)
 
@@ -215,96 +247,138 @@ func _fly(p: Dictionary, delta: float) -> bool:
 	return arrived and delta > 0.0
 
 
-# --- bursts --------------------------------------------------------------------
+# --- bursts (pooled) -------------------------------------------------------------
 
-func _add_burst(kind: String, cap: int, node: Node3D, at: Vector3, life: float) -> void:
-	var list: Array = _bursts[kind]
-	while list.size() >= cap:
-		list[0].node.queue_free()
-		list.remove_at(0)
-	add_child(node)
-	node.position = at
-	_start(node)
-	list.append({"node": node, "age": 0.0, "life": life})
+## A pool entry of `kind` to (re)use: an idle one, a new one while under `cap`, else
+## the oldest live one. The caller configures it, then _fire() places and restarts it.
+func _acquire(kind: String, cap: int) -> Dictionary:
+	var list: Array = _pools[kind]
+	var oldest: Dictionary = {}
+	for b in list:
+		if not b.active:
+			return b
+		if oldest.is_empty() or b.age > oldest.age:
+			oldest = b
+	if list.size() < cap:
+		var b := _make(kind)
+		add_child(b.node)
+		list.append(b)
+		return b
+	return oldest
+
+
+func _fire(b: Dictionary, at: Vector3, life: float) -> void:
+	b.node.position = at
+	b.age = 0.0
+	b.life = life
+	b.active = true
+	_start(b.node)
+
+
+## Builds a pool node with the kind's fixed settings (one_shot set before it ever emits).
+func _make(kind: String) -> Dictionary:
+	var b := {"age": 0.0, "life": 0.0, "active": false}
+	match kind:
+		"spark":
+			var p := _particles(10, 0.45, 0.08, "glow")
+			p.one_shot = true
+			p.explosiveness = 1.0
+			p.direction = Vector3.UP
+			p.spread = 75.0
+			p.initial_velocity_min = 1.2
+			p.initial_velocity_max = 2.4
+			p.gravity = Vector3(0, -9.0, 0)
+			p.color_ramp = _grad("spark")
+			b.node = p
+		"dust":
+			var p := _particles(3, 0.8, 0.13, "soft")
+			p.one_shot = true
+			p.explosiveness = 0.9
+			p.direction = Vector3.UP
+			p.spread = 70.0
+			p.initial_velocity_min = 0.25
+			p.initial_velocity_max = 0.6
+			p.gravity = Vector3(0, 0.25, 0)
+			p.scale_amount_curve = _curve(0.6, 1.5)
+			p.color_ramp = _grad("dust")
+			b.node = p
+		"puff":
+			var p := _particles(18, 1.0, 0.18, "soft")
+			p.one_shot = true
+			p.explosiveness = 0.95
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+			p.emission_ring_axis = Vector3.UP
+			p.emission_ring_height = 0.05
+			p.direction = Vector3.UP
+			p.spread = 35.0
+			p.initial_velocity_min = 0.4
+			p.initial_velocity_max = 0.9
+			p.gravity = Vector3(0, 0.3, 0)
+			p.scale_amount_curve = _curve(0.7, 1.6)
+			p.color_ramp = _grad("puff")
+			b.node = p
+		"debris":
+			var root := Node3D.new()
+			var cubes := _particles(16, 1.3, 0.16, "soft")
+			cubes.one_shot = true
+			cubes.explosiveness = 1.0
+			cubes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			cubes.direction = Vector3.UP
+			cubes.spread = 55.0
+			cubes.initial_velocity_min = 2.5
+			cubes.initial_velocity_max = 4.5
+			cubes.gravity = Vector3(0, -12.0, 0)
+			cubes.angular_velocity_min = -360.0
+			cubes.angular_velocity_max = 360.0
+			cubes.scale_amount_min = 0.6
+			cubes.scale_amount_max = 1.3
+			cubes.color_initial_ramp = _grad("debris_tint")
+			cubes.color_ramp = _grad("debris_fade")
+			root.add_child(cubes)
+			var smoke := _particles(12, 2.2, 0.17, "soft")
+			root.add_child(smoke)
+			b.node = root
+			b.cubes = cubes
+			b.smoke = smoke
+	return b
 
 
 func _spark(at: Vector3) -> void:
-	var p := _particles(10, 0.45, 0.08, "glow")
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.direction = Vector3.UP
-	p.spread = 75.0
-	p.initial_velocity_min = 1.2
-	p.initial_velocity_max = 2.4
-	p.gravity = Vector3(0, -9.0, 0)
-	p.color_ramp = _ramp([Color(1.0, 0.85, 0.3, 1.0), Color(1.0, 0.5, 0.1, 0.9), Color(0.85, 0.25, 0.05, 0.0)])
-	_add_burst("spark", MAX_SPARKS, p, at, 0.5)
+	_fire(_acquire("spark", MAX_SPARKS), at, 0.5)
 
 
 func _dust(at: Vector3, amount: int) -> void:
-	var p := _particles(amount, 0.8, 0.13, "soft")
-	p.one_shot = true
-	p.explosiveness = 0.9
-	p.direction = Vector3.UP
-	p.spread = 70.0
-	p.initial_velocity_min = 0.25
-	p.initial_velocity_max = 0.6
-	p.gravity = Vector3(0, 0.25, 0)
-	p.scale_amount_curve = _curve(0.6, 1.5)
-	p.color_ramp = _ramp([Color(0.74, 0.64, 0.47, 0.55), Color(0.70, 0.62, 0.48, 0.0)])
-	_add_burst("dust", MAX_DUST, p, at, 1.0)
+	var b := _acquire("dust", MAX_DUST)
+	_set_amount(b.node, amount)
+	_fire(b, at, 1.0)
 
 
 func _puff(at: Vector3, footprint: int) -> void:
 	var fp := float(maxi(footprint, 1))
-	var p := _particles(int(10 + 8 * fp), 1.0, 0.18, "soft")
-	p.one_shot = true
-	p.explosiveness = 0.95
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	p.emission_ring_axis = Vector3.UP
+	var b := _acquire("puff", MAX_PUFFS)
+	var p: CPUParticles3D = b.node
+	_set_amount(p, int(10 + 8 * fp))
 	p.emission_ring_radius = fp * 0.6
 	p.emission_ring_inner_radius = fp * 0.5
-	p.emission_ring_height = 0.05
-	p.direction = Vector3.UP
-	p.spread = 35.0
-	p.initial_velocity_min = 0.4
-	p.initial_velocity_max = 0.9
-	p.gravity = Vector3(0, 0.3, 0)
-	p.scale_amount_curve = _curve(0.7, 1.6)
-	p.color_ramp = _ramp([Color(0.97, 0.95, 0.88, 0.75), Color(0.95, 0.92, 0.85, 0.0)])
-	_add_burst("puff", MAX_PUFFS, p, at, 1.2)
+	_fire(b, at, 1.2)
 
 
 ## Voxel cube debris flung out of the ruin, plus smoke that lingers DEBRIS_SMOKE_TIME.
 func _debris(at: Vector3, footprint: int) -> void:
 	var fp := float(maxi(footprint, 1))
-	var root := Node3D.new()
-	var cubes := _particles(int(10 + 6 * fp), 1.3, 0.16, "soft")
-	cubes.one_shot = true
-	cubes.explosiveness = 1.0
-	cubes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	var b := _acquire("debris", MAX_DEBRIS)
+	var cubes: CPUParticles3D = b.cubes
+	_set_amount(cubes, int(10 + 6 * fp))
 	cubes.emission_box_extents = Vector3(fp * 0.35, 0.3, fp * 0.35)
-	cubes.direction = Vector3.UP
-	cubes.spread = 55.0
-	cubes.initial_velocity_min = 2.5
-	cubes.initial_velocity_max = 4.5
-	cubes.gravity = Vector3(0, -12.0, 0)
-	cubes.angular_velocity_min = -360.0
-	cubes.angular_velocity_max = 360.0
-	cubes.scale_amount_min = 0.6
-	cubes.scale_amount_max = 1.3
-	cubes.color_initial_ramp = _ramp([Color(0.42, 0.38, 0.33), Color(0.55, 0.45, 0.32), Color(0.30, 0.29, 0.28)])
-	cubes.color_ramp = _ramp([Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	root.add_child(cubes)
-	var smoke := _smoke_column(true, fp)
-	smoke.amount = int(12 + 4 * fp)
+	var smoke: CPUParticles3D = b.smoke
+	_config_smoke(smoke, true, fp)
+	_set_amount(smoke, int(12 + 4 * fp))
 	smoke.emission_box_extents = Vector3(fp * 0.4, 0.2, fp * 0.4)
-	root.add_child(smoke)
-	_add_burst("debris", MAX_DEBRIS, root, at, DEBRIS_SMOKE_TIME + smoke.lifetime)
+	_fire(b, at, DEBRIS_SMOKE_TIME + smoke.lifetime)
 
 
-func _smoke_column(dark: bool, fp: float) -> CPUParticles3D:
-	var p := _particles(12, 2.2, 0.17, "soft")
+## Smoke column settings (dark: damage / ruins, light: working chimney) on a pooled node.
+func _config_smoke(p: CPUParticles3D, dark: bool, fp: float) -> void:
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(0.12, 0.05, 0.12) * (1.6 if dark else 1.0) * clampf(fp * 0.5, 0.5, 1.5)
 	p.direction = Vector3.UP
@@ -315,11 +389,13 @@ func _smoke_column(dark: bool, fp: float) -> CPUParticles3D:
 	p.angular_velocity_min = -40.0
 	p.angular_velocity_max = 40.0
 	p.scale_amount_curve = _curve(0.6, 1.9)
-	if dark:
-		p.color_ramp = _ramp([Color(0.08, 0.075, 0.07, 0.0), Color(0.1, 0.095, 0.09, 0.7), Color(0.22, 0.21, 0.2, 0.0)])
-	else:
-		p.color_ramp = _ramp([Color(0.85, 0.85, 0.83, 0.0), Color(0.82, 0.82, 0.8, 0.32), Color(0.88, 0.88, 0.86, 0.0)])
-	return p
+	p.color_ramp = _grad("smoke_dark" if dark else "smoke_light")
+
+
+static func _set_amount(p: CPUParticles3D, n: int) -> void:
+	n = maxi(n, 1)
+	if p.amount != n:  # resizing reallocates the particle buffers: only when it differs
+		p.amount = n
 
 
 ## Starts every CPUParticles3D in `node` (itself or its children). Done after one_shot
@@ -390,7 +466,19 @@ func _ring_mesh() -> Mesh:
 	return _meshes["ring"]
 
 
-static func _ramp(colors: Array) -> Gradient:
+## Colour ramps, built once per effect kind.
+func _grad(key: String) -> Gradient:
+	if _grads.has(key):
+		return _grads[key]
+	var colors: Array = {
+		"spark": [Color(1.0, 0.85, 0.3, 1.0), Color(1.0, 0.5, 0.1, 0.9), Color(0.85, 0.25, 0.05, 0.0)],
+		"dust": [Color(0.74, 0.64, 0.47, 0.55), Color(0.70, 0.62, 0.48, 0.0)],
+		"puff": [Color(0.97, 0.95, 0.88, 0.75), Color(0.95, 0.92, 0.85, 0.0)],
+		"debris_tint": [Color(0.42, 0.38, 0.33), Color(0.55, 0.45, 0.32), Color(0.30, 0.29, 0.28)],
+		"debris_fade": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)],
+		"smoke_dark": [Color(0.08, 0.075, 0.07, 0.0), Color(0.1, 0.095, 0.09, 0.7), Color(0.22, 0.21, 0.2, 0.0)],
+		"smoke_light": [Color(0.85, 0.85, 0.83, 0.0), Color(0.82, 0.82, 0.8, 0.32), Color(0.88, 0.88, 0.86, 0.0)],
+	}[key]
 	var g := Gradient.new()
 	var offs := PackedFloat32Array()
 	var cols := PackedColorArray()
@@ -399,14 +487,20 @@ static func _ramp(colors: Array) -> Gradient:
 		cols.append(colors[i])
 	g.offsets = offs
 	g.colors = cols
+	_grads[key] = g
 	return g
 
 
-static func _curve(from: float, to: float) -> Curve:
+## Linear scale curves, built once per (from, to).
+func _curve(from: float, to: float) -> Curve:
+	var key := "%.2f_%.2f" % [from, to]
+	if _curves.has(key):
+		return _curves[key]
 	var c := Curve.new()
 	c.max_value = maxf(from, to)
 	c.add_point(Vector2(0.0, from))
 	c.add_point(Vector2(1.0, to))
+	_curves[key] = c
 	return c
 
 

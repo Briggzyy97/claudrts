@@ -42,10 +42,16 @@ static func to_world(milli: Vector2) -> Vector3:
 ## Builds and caches the mesh and drawn height of every voxel model type, so no
 ## mesh is built mid-game when a type is first seen. Called once at game start.
 func warm_meshes() -> void:
-	for type in VoxelModels.types():
+	for type in warm_types():
 		var m := _mesh(type)
 		if not _heights.has(type):
 			_heights[type] = m.get_aabb().end.y  # == VoxelModels.height, without a rebuild
+
+
+## Entity model types (units, buildings incl. the site frame, resources); MapView
+## builds the nature props itself, so they are not warmed here.
+static func warm_types() -> Array:
+	return VoxelModels.types().filter(func(t): return not NatureModels.PROPS.has(t))
 
 
 ## Height above the ground of the entity's drawn top (incomplete buildings: the reveal line).

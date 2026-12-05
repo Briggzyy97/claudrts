@@ -5,7 +5,6 @@ extends RefCounted
 ## Reads the World only (no Node APIs), so it is unit-tested headless.
 
 const DUST_INTERVAL := 4  # ticks between dust puffs of one unit
-const RANGED_MIN := 2000  # attack range (milli-tiles) above which shots are bolts
 const ALWAYS_WORKING := ["foundry_children", "workshop"]
 
 var _snap: Dictionary = {}  # id -> {kind, type, owner, pos, hp, cooldown, target_id, complete, visible, footprint}
@@ -81,7 +80,7 @@ func _shot(world: World, e: Entity, snap: Dictionary, attacker_seen: bool, event
 static func is_ranged_attacker(e: Entity) -> bool:
 	if e.kind == "building":
 		return true
-	return int(Defs.unit_def(e.type).get("range", 0)) > RANGED_MIN
+	return UnitAnimator.is_ranged(e.type)
 
 
 ## Whether `player` should see effects of `e`: own entities always; others only while
