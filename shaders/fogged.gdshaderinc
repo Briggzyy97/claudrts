@@ -30,7 +30,8 @@ float fog_at(vec2 xz) {
 	return f;
 }
 
-// Brightness multiplier: unexplored x0.08, explored x0.45, visible x1, smooth in
+// Brightness multiplier (specular, emission, haze; albedo uses fog_apply):
+// unexplored x0.08, explored x0.45, visible x1, smooth in
 // between. The factors are perceptual (as seen on screen), so they are converted
 // to linear light here; a linear x0.45 would only look ~30% darker.
 float fog_brightness(float f) {
@@ -43,9 +44,42 @@ float fog_saturation(float f) {
 	return mix(FOG_EXPLORED_SAT, 1.0, smoothstep(0.5, 1.0, f));
 }
 
+// Uncharted land: a dark slate blue with a little value noise (+-0.015) from world
+// XZ, instead of a near-black copy of the albedo.
+const vec3 FOG_UNCHARTED = vec3(0.06, 0.07, 0.09);
+
+float fog_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float fog_value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 fr = fract(p);
+	fr = fr * fr * (3.0 - 2.0 * fr);
+	float a = fog_hash(i);
+	float b = fog_hash(i + vec2(1.0, 0.0));
+	float c = fog_hash(i + vec2(0.0, 1.0));
+	float d = fog_hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, fr.x), mix(c, d, fr.x), fr.y);
+}
+
+vec3 fog_uncharted(vec2 xz) {
+	return FOG_UNCHARTED + vec3((fog_value_noise(xz * 0.5) - 0.5) * 0.03);
+}
+
+// Explored/visible albedo: desaturated and dimmed as before. Toward unexplored
+// (f 0.5 -> 0) it fades to black; the uncharted colour is added as emission
+// (fog_uncharted_emission) so unexplored land is flat and unlit, showing no
+// shapes or shadows.
 vec3 fog_apply(vec3 albedo, float f) {
 	float lum = dot(albedo, vec3(0.299, 0.587, 0.114));
-	return mix(vec3(lum), albedo, fog_saturation(f)) * fog_brightness(f);
+	vec3 seen = mix(vec3(lum), albedo, fog_saturation(f))
+			* pow(mix(FOG_EXPLORED_MUL, 1.0, smoothstep(0.5, 1.0, f)), 2.2);
+	return seen * smoothstep(0.0, 0.5, f);
+}
+
+vec3 fog_uncharted_emission(float f, vec2 xz) {
+	return fog_uncharted(xz) * (1.0 - smoothstep(0.0, 0.5, f));
 }
 
 vec3 fog_world_pos(mat4 inv_view, vec3 view_vertex) {

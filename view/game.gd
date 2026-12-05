@@ -26,6 +26,7 @@ var capture_bars: CaptureBars
 var _place_hint: Label
 var _hint_is_amove := false
 var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
+var _footprints: Dictionary = {}  # building id -> [tile, footprint] whose props MapView hides
 
 
 func _ready() -> void:
@@ -169,6 +170,7 @@ func _apply_raid() -> void:
 
 func _sync_view() -> void:
 	fog_view.sync()
+	_sync_footprints()
 	entity_view.sync(world, driver.alpha())
 	health_bars.sync(world, entity_view)
 	capture_bars.sync(world, entity_view, local_player)
@@ -189,6 +191,23 @@ func _sync_view() -> void:
 		var state := "" if placement.valid else "  ·  can't build here"
 		_place_hint.text = "Placing %s%s   —   Left-click: place   Shift: keep placing   Right-click / Esc: cancel" % [
 				UiStyle.display_name(placement.type), state]
+
+
+## Hides MapView props under buildings: a building's footprint is registered when the
+## local player first sees it and released when the building is gone.
+func _sync_footprints() -> void:
+	for id in world.entities:
+		if _footprints.has(id):
+			continue
+		var e: Entity = world.entities[id]
+		if e.kind == "building" and ViewRules.entity_visible_to(world, local_player, e):
+			_footprints[id] = [e.tile, e.footprint]
+			map_view.set_footprint_occupied(e.tile, e.footprint, true)
+	for id in _footprints.keys():
+		if not world.entities.has(id):
+			var fp: Array = _footprints[id]
+			map_view.set_footprint_occupied(fp[0], fp[1], false)
+			_footprints.erase(id)
 
 
 ## Raises under-attack alerts from hp changes: banner (3 s, newest replaces) + minimap ping.

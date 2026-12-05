@@ -73,7 +73,7 @@ void fragment() {
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 	SPECULAR = specular * fog_brightness(f);
-	EMISSION = emission_color.rgb * emission_energy * fog_brightness(f);
+	EMISSION = emission_color.rgb * emission_energy * fog_brightness(f) + fog_uncharted_emission(f, wp.xz);
 	FOG = fog_haze(VERTEX, f);
 #ifdef FOG_SCAFFOLD
 	// "Under construction" bands: alternating denser / airier stripes every 0.2 m.

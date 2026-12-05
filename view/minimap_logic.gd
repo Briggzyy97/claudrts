@@ -14,7 +14,7 @@ const RESOURCE_SIZE := 2
 const ENCLAVE_SIZE := 7
 
 const TERRAIN_COLORS := {
-	GameMap.OPEN: Color("#6f8f3e"),  # MapView.COL_GRASS_A
+	GameMap.OPEN: Color("#6f8f3e"),  # mid grass (TerrainLogic.GRASS)
 	GameMap.RUBBLE: Color("#9a8a6c"),
 	GameMap.WATER: Color("#2f7d8f"),  # MapView.COL_WATER
 	GameMap.RUIN: Color("#5d5b56"),  # tall ruins read darker than open ground
