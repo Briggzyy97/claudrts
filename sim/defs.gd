@@ -16,7 +16,8 @@ const VIS_INTERVAL := 4  # fog recomputed every 4 ticks
 # ranges/distances in milli-tiles; cooldown/train/build in ticks; sight in tiles
 const UNITS := {
 	"scavenger": {"hp": 25, "speed": 60, "carry": 10, "gather_ticks": 40, "attack": 3, "range": 1500, "cooldown": 40,
-				"armor": 0, "sight": 6, "cost": {"food": 50}, "train_ticks": 300, "pop": 1, "builder": true, "military": false},
+				"armor": 0, "sight": 6, "cost": {"food": 50}, "train_ticks": 300, "pop": 1, "builder": true, "military": false,
+				"farm_harvest_pct": 0},
 	"militia": {"hp": 45, "speed": 54, "attack": 6, "range": 1500, "cooldown": 40, "armor": 1, "sight": 6,
 				"cost": {"food": 60, "scrap": 20}, "train_ticks": 420, "pop": 1, "builder": false, "military": true},
 	"crossbow": {"hp": 30, "speed": 54, "attack": 5, "range": 5000, "cooldown": 40, "armor": 0, "sight": 7,
@@ -89,6 +90,17 @@ const RESEARCH := {
 	"signal_lenses": {"name": "Signal Lenses", "cost": {"scrap": 75, "fuel": 50}, "ticks": 500, "requires": [],
 			"effects": [{"scope": "building", "match": "watchtower", "stat": "range", "add": 2000},
 						{"scope": "building", "match": "watchtower", "stat": "sight", "add": 2}]},
+	"trait_rail_clan": {"name": "Rail Link", "cost": {"scrap": 200, "fuel": 100, "tech": 50}, "ticks": 900, "requires": [],
+			"trait": "rail_clan", "effects": []},
+	"trait_signal_keepers": {"name": "Signal Network", "cost": {"scrap": 150, "tech": 50}, "ticks": 600, "requires": [],
+			"trait": "signal_keepers", "effects": [{"scope": "building", "match": "enclave", "stat": "sight", "add": 10}]},
+	"trait_dam_wardens": {"name": "Irrigation Works", "cost": {"scrap": 150, "fuel": 50, "tech": 50}, "ticks": 700,
+			"requires": [], "trait": "dam_wardens",
+			"effects": [{"scope": "unit", "match": "worker", "stat": "farm_harvest_pct", "add": -40}]},
+	"trait_bone_riders": {"name": "Beast Taming", "cost": {"food": 150, "fuel": 100, "tech": 50}, "ticks": 800, "requires": [],
+			"trait": "bone_riders", "effects": []},
+	"trait_foundry_children": {"name": "War Foundry", "cost": {"scrap": 200, "fuel": 150, "tech": 75}, "ticks": 1000,
+			"requires": [], "trait": "foundry_children", "effects": []},
 }
 
 

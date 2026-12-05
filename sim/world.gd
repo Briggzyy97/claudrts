@@ -18,6 +18,8 @@ var winner: int = -1  # -1 = none yet (or a draw)
 var defeated: Array[bool] = []
 # Per player: ids -> true of completed research. Only ever grows.
 var researched: Array = []
+# Per player: trait research id -> true once paid for (stays when the trait is suspended).
+var trait_paid: Array = []
 # Per-player cache of effect dicts in sorted-research-id order; rebuilt when the
 # player's researched count changes (research is never removed).
 var _fx_cache: Array = []
@@ -36,6 +38,7 @@ func _init(p_map: GameMap, players: int) -> void:
 		stock.append(Defs.START_STOCK.duplicate())
 		defeated.append(false)
 		researched.append({})
+		trait_paid.append({})
 		_fx_cache.append([])
 		_fx_version.append(0)
 		_fx_built.append(-1)
@@ -372,6 +375,8 @@ func _cmd_research(player: int, cmd: Dictionary) -> void:
 	if has_research(player, id) or _research_queued(player, id):
 		return
 	var def: Dictionary = Defs.RESEARCH[id]
+	if def.has("trait") and trait_paid[player].has(id):
+		return  # already paid for, even if currently suspended
 	for req: String in def["requires"]:
 		if not has_research(player, req):
 			return
@@ -549,6 +554,10 @@ func state_hash() -> int:
 		var ids: Array = researched[p].keys()
 		ids.sort()
 		parts.append("r%d:%s" % [p, ",".join(ids)])
+	for p in trait_paid.size():
+		var tids: Array = trait_paid[p].keys()
+		tids.sort()
+		parts.append("t%d:%s" % [p, ",".join(tids)])
 	for s in stock:
 		var sp: PackedStringArray = PackedStringArray()
 		for r in Defs.RESOURCES:

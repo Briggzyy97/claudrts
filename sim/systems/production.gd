@@ -34,7 +34,11 @@ static func _research(world: World, b: Entity) -> void:
 	b.train_timer += 1
 	if b.train_timer >= int(Defs.RESEARCH[id]["ticks"]):
 		if b.owner >= 0 and b.owner < world.researched.size():
-			world.grant_research(b.owner, id)
+			if Defs.RESEARCH[id].has("trait"):
+				world.trait_paid[b.owner][id] = true
+				Traits.recompute(world)
+			else:
+				world.grant_research(b.owner, id)
 		b.queue.remove_at(0)
 		b.train_timer = 0
 

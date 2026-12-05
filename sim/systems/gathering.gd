@@ -41,7 +41,10 @@ static func _harvesting(world: World, u: Entity) -> void:
 		start_to_resource(world, u, t)  # pushed out of reach: walk back
 		return
 	u.timer += 1
-	if u.timer < Stats.unit(world, u.owner, u.type, "gather_ticks", 1):
+	var need := Stats.unit(world, u.owner, u.type, "gather_ticks", 1)
+	if t.type == "farm":
+		need = maxi(1, need * (100 + Stats.unit(world, u.owner, u.type, "farm_harvest_pct", 0)) / 100)
+	if u.timer < need:
 		return
 	u.timer = 0
 	t.amount -= 1

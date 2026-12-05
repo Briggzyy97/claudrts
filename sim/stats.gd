@@ -47,4 +47,6 @@ static func _floor(key: String, v: int) -> int:
 	match key:
 		"speed", "cooldown", "gather_ticks":
 			return maxi(1, v)
+		"farm_harvest_pct":
+			return maxi(-90, v)
 	return maxi(0, v)
