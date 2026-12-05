@@ -71,19 +71,21 @@ through commands or a sim-side hook.
 | Input | Action |
 | --- | --- |
 | Left-click | Select one of your units or buildings (replaces the selection) |
-| Left-drag | Box-select your units inside the rectangle |
-| Shift + left-click / drag | Add units to the current selection |
-| Right-click ground | Move the selected units there (building selected: set its rally point) |
+| Left-drag | Box-select your units inside the rectangle (no units inside: your buildings of one type) |
+| Double-click | Select every unit or building of that type on screen |
+| Shift + left-click / drag | Add to the current selection (units to units; buildings of the same type to buildings) |
+| Right-click ground | Move the selected units there (buildings selected: set all their rally points) |
 | Right-click a resource node / own farm | Gather from it (scavengers carry loads back to a drop-off) |
 | Right-click an enemy unit or building | Attack it |
 | Right-click own unfinished building | Help build it (scavengers assist) |
 | Command card buttons | Click, or use the hotkey printed on the button |
 | Q W E R / A S D F (scavengers selected) | Build: Q shelter, W farm, E scrapyard, R fuel depot, A barracks, S watchtower, D wall, F hub |
-| Q / W (production building selected) | Train the first / second unit the building offers (barracks: Q militia, W crossbow; hub: Q scavenger) |
-| X | Cancel the last queued unit |
+| Q / W (production building selected) | Train the first / second unit the building offers (barracks: Q militia, W crossbow; hub: Q scavenger). With several buildings selected, each order goes to the one with the shortest queue |
+| X | Cancel the last queued unit (several buildings: in the one with the longest queue) |
 | Placing a building | Placement ghost follows the cursor (red = can't build). Left-click places, Shift + left-click keeps placing, right-click / Esc cancels |
-| Ctrl + 1..9 | Assign the current selection to a control group |
-| 1..9 | Recall that control group |
+| Ctrl + 1..9 | Assign the current selection to a control group (units, or buildings of one type) |
+| Shift + 1..9 | Add the current selection to that group (only units to a unit group, same-type buildings to a building group) |
+| 1..9 | Recall that control group; press twice quickly to centre the camera on it |
 | Esc | Cancel placement, else clear the selection |
 | Arrow keys / mouse at screen edge | Pan the camera |
 | Mouse wheel | Zoom in / out |

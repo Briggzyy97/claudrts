@@ -5,9 +5,10 @@ extends Control
 ## hotkeys, control groups.
 
 const DRAG_THRESHOLD := 5.0
+const DOUBLE_TAP_MS := 350  # a group number pressed twice within this centres the camera
 
 var game: Node3D  # view/game.gd root
-var selected: Array = []  # own units, or exactly one own building
+var selected: Array = []  # own units, or own buildings of one type
 var groups := ControlGroups.new()
 var placement: Placement  # set by game.gd
 
@@ -15,6 +16,9 @@ var _dragging := false
 var _drag_start := Vector2.ZERO
 var _drag_end := Vector2.ZERO
 var _cursor_pinned := false  # screenshot demo: ghost stays where it was put
+var _last_group_key := -1
+var _last_group_ms := 0
+var _pending_double := false  # the current left press was a double-click
 
 
 func _ready() -> void:
@@ -47,6 +51,7 @@ func _gui_input(event: InputEvent) -> void:
 				if mb.pressed and placement != null and placement.active():
 					_place(mb.position, mb.shift_pressed)
 				elif mb.pressed:
+					_pending_double = mb.double_click
 					_dragging = true
 					_drag_start = mb.position
 					_drag_end = mb.position
@@ -93,10 +98,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		var n := int(code - KEY_0)
 		if k.ctrl_pressed or k.meta_pressed:
 			groups.assign(n, selected)
+		elif k.shift_pressed:
+			groups.add(n, selected, game.world)
 		else:
 			var ids := groups.selection_after_recall(n, game.world, selected)
 			if ids != selected:
 				_set_selection(ids)
+			var now := Time.get_ticks_msec()
+			if n == _last_group_key and now - _last_group_ms <= DOUBLE_TAP_MS:
+				var c: Variant = ControlGroups.centre(game.world, groups.recall(n, game.world))
+				if c != null:
+					game.camera.look_at_ground(Vector3(c.x, 0.0, c.y))
+				_last_group_key = -1
+			else:
+				_last_group_key = n
+				_last_group_ms = now
 		get_viewport().set_input_as_handled()
 		return
 	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
@@ -123,9 +139,13 @@ func activate(b: Dictionary) -> void:
 				_cursor_pinned = false
 				placement.begin(b.type)
 		"train":
-			game.driver.queue(Commands.train(p, selected[0], b.type))
+			var t := CommandCard.train_target(game.world, selected)
+			if t >= 0:
+				game.driver.queue(Commands.train(p, t, b.type))
 		"cancel":
-			game.driver.queue(Commands.cancel(p, selected[0]))
+			var c := CommandCard.cancel_target(game.world, selected)
+			if c >= 0:
+				game.driver.queue(Commands.cancel(p, c))
 
 
 func _draw() -> void:
@@ -182,16 +202,21 @@ func _finish_select(additive: bool) -> void:
 	var world: World = game.world
 	var player: int = game.local_player
 	var ids: Array = []
+	var cam: Camera3D = game.camera
+	var project := func(p: Vector3) -> Vector2: return cam.unproject_position(p)
 	if _drag_start.distance_to(_drag_end) >= DRAG_THRESHOLD:
 		var rect := Rect2(_drag_start, _drag_end - _drag_start).abs()
-		var cam: Camera3D = game.camera
-		ids = OrderLogic.units_in_rect(world, player, rect, func(p: Vector3) -> Vector2: return cam.unproject_position(p))
+		ids = OrderLogic.box_pick(world, player, rect, project)
 	else:
 		var g: Variant = ground_at(_drag_end)
 		if g != null:
 			var id := OrderLogic.left_click_pick(world, player, Vector2(g.x, g.z))
 			if id >= 0:
 				ids = [id]
+				if _pending_double:
+					# Double-click: every own unit/building of that type on screen.
+					ids = OrderLogic.same_type_in_rect(world, player, id, get_viewport_rect(), project)
+	_pending_double = false
 	if additive and ids.is_empty():
 		return
 	_set_selection(OrderLogic.merge_selection(world, selected, ids, additive))
@@ -205,6 +230,11 @@ func _right_click(screen: Vector2) -> void:
 		return
 	var world: World = game.world
 	var tile: Vector2i = _tile_at(screen)
+	var first := world.get_entity(selected[0])
+	if first != null and first.kind == "building":
+		for cmd in OrderLogic.rally_commands(world, game.local_player, selected, tile):
+			game.driver.queue(cmd)
+		return
 	var clicked := OrderLogic.right_click_target(world, Vector2(g.x, g.z), game.local_player)
 	var cmd := OrderLogic.order_for_right_click(world, game.local_player, selected, clicked, tile)
 	if not cmd.is_empty():

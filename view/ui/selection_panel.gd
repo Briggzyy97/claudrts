@@ -134,7 +134,8 @@ func _build_multi(ents: Array) -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 8)
 	_root.add_child(col)
-	col.add_child(UiStyle.label("%d units selected" % ents.size(), 18, UiStyle.ACCENT))
+	var noun := "buildings" if ents[0].kind == "building" else "units"
+	col.add_child(UiStyle.label("%d %s selected" % [ents.size(), noun], 18, UiStyle.ACCENT))
 	var counts: Dictionary = {}
 	var order: Array = []
 	var sample: Dictionary = {}

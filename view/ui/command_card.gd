@@ -11,8 +11,9 @@ const SLOT_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V"]
 
 
 ## Buttons for the current selection: `{action, type, hotkey, enabled}` dicts.
-## Own units including a builder -> build buttons; one own complete building ->
-## its trains (+ cancel when queued); anything else (mixed, military, enemy) -> [].
+## Own units including a builder -> build buttons; own buildings of one type (at least
+## one complete) -> their trains (+ cancel when any is queued); anything else
+## (mixed, military, enemy) -> [].
 static func buttons_for(world: World, player: int, selection: Array) -> Array:
 	if selection.is_empty():
 		return []
@@ -20,9 +21,15 @@ static func buttons_for(world: World, player: int, selection: Array) -> Array:
 	if first == null or first.owner != player:
 		return []
 	if first.kind == "building":
-		if selection.size() != 1 or not first.complete:
+		var any_complete := false
+		for id in selection:
+			var b := world.get_entity(id)
+			if b == null or b.kind != "building" or b.owner != player or b.type != first.type:
+				return []
+			any_complete = any_complete or b.complete
+		if not any_complete:
 			return []
-		return _train_buttons(world, player, first)
+		return _train_buttons(world, player, first.type, selection)
 	var has_builder := false
 	for id in selection:
 		var e := world.get_entity(id)
@@ -40,16 +47,49 @@ static func buttons_for(world: World, player: int, selection: Array) -> Array:
 	return out
 
 
-static func _train_buttons(world: World, player: int, b: Entity) -> Array:
+static func _train_buttons(world: World, player: int, type: String, selection: Array) -> Array:
 	var out: Array = []
-	var trains: Array = Defs.building_def(b.type).get("trains", [])
+	var trains: Array = Defs.building_def(type).get("trains", [])
+	var room := train_target(world, selection) >= 0
 	for i in trains.size():
 		var t: String = trains[i]
-		var ok := b.queue.size() < Defs.QUEUE_MAX and Economy.can_afford(world, player, Defs.unit_def(t)["cost"])
+		var ok := room and Economy.can_afford(world, player, Defs.unit_def(t)["cost"])
 		out.append({"action": "train", "type": t, "hotkey": TRAIN_KEYS[i], "enabled": ok})
-	if not b.queue.is_empty():
-		out.append({"action": "cancel", "type": b.queue[b.queue.size() - 1], "hotkey": CANCEL_KEY, "enabled": true})
+	var c := cancel_target(world, selection)
+	if c >= 0:
+		var q: Array = world.get_entity(c).queue
+		out.append({"action": "cancel", "type": q[q.size() - 1], "hotkey": CANCEL_KEY, "enabled": true})
 	return out
+
+
+## Where a train order goes: the complete building with the shortest queue that still
+## has room (ties: lowest id); -1 if none.
+static func train_target(world: World, selection: Array) -> int:
+	var best := -1
+	var best_len := Defs.QUEUE_MAX
+	for id in selection:
+		var b := world.get_entity(id)
+		if b == null or b.kind != "building" or not b.complete:
+			continue
+		if b.queue.size() < best_len:
+			best = id
+			best_len = b.queue.size()
+	return best
+
+
+## Where a cancel goes: the building with the longest queue (ties: lowest id); -1 if
+## every queue is empty.
+static func cancel_target(world: World, selection: Array) -> int:
+	var best := -1
+	var best_len := 0
+	for id in selection:
+		var b := world.get_entity(id)
+		if b == null or b.kind != "building":
+			continue
+		if b.queue.size() > best_len:
+			best = id
+			best_len = b.queue.size()
+	return best
 
 
 ## The button bound to `key` (e.g. "Q"), or {} if none.

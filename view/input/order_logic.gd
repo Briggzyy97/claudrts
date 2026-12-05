@@ -16,6 +16,50 @@ static func units_in_rect(world: World, player: int, rect: Rect2, project: Calla
 	return out
 
 
+## Box select: own units inside `rect`; if none, own buildings inside it of the same
+## type as the lowest-id one (a selection never mixes kinds or building types).
+static func box_pick(world: World, player: int, rect: Rect2, project: Callable) -> Array:
+	var units := units_in_rect(world, player, rect, project)
+	if not units.is_empty():
+		return units
+	var out: Array = []
+	var type := ""
+	for id in world.sorted_ids():
+		var e: Entity = world.entities[id]
+		if e.kind != "building" or e.owner != player or (type != "" and e.type != type):
+			continue
+		if rect.has_point(project.call(Vector3(e.pos.x / 1000.0, 0.0, e.pos.y / 1000.0))):
+			type = e.type
+			out.append(id)
+	return out
+
+
+## Double-click: `player`'s own entities of the same kind and type as `id` whose centre
+## projects inside `rect` (the screen). [] if `id` isn't an own unit or building.
+static func same_type_in_rect(world: World, player: int, id: int, rect: Rect2, project: Callable) -> Array:
+	var ref := world.get_entity(id)
+	if ref == null or ref.owner != player or ref.kind == "resource":
+		return []
+	var out: Array = []
+	for oid in world.sorted_ids():
+		var e: Entity = world.entities[oid]
+		if e.owner != player or e.kind != ref.kind or e.type != ref.type:
+			continue
+		if oid == id or rect.has_point(project.call(Vector3(e.pos.x / 1000.0, 0.0, e.pos.y / 1000.0))):
+			out.append(oid)
+	return out
+
+
+## Right-click with buildings selected: one rally command per building that trains.
+static func rally_commands(world: World, player: int, selection: Array, tile: Vector2i) -> Array:
+	var out: Array = []
+	for id in selection:
+		var b := world.get_entity(id)
+		if b != null and b.kind == "building" and b.owner == player and not Defs.building_def(b.type).get("trains", []).is_empty():
+			out.append(Commands.rally(player, id, tile))
+	return out
+
+
 ## Entity under/near a ground point (tiles, float). -1 if none.
 ## `kinds` (e.g. ["unit"]) restricts entity kinds (empty = any); `owner` restricts the
 ## owner (-2 = any). An entity whose tile / footprint contains the point beats one that
@@ -64,14 +108,26 @@ static func left_click_pick(world: World, player: int, ground: Vector2) -> int:
 	return entity_at(world, ground, 700, ["unit", "building"], player, player)
 
 
-## New selection after picking `picked` ids. A selection is either own units or one
-## own building: adding a building replaces units and vice versa.
+## New selection after picking `picked` ids. A selection is either own units or own
+## buildings of one type: shift-adding a same-type building extends it; any other
+## building replaces the selection; units replace buildings and vice versa.
 static func merge_selection(world: World, current: Array, picked: Array, additive: bool) -> Array:
 	if not additive or picked.is_empty():
 		return picked.duplicate()
 	var first := world.get_entity(picked[0])
-	if first == null or first.kind == "building":
+	if first == null:
 		return picked.duplicate()
+	if first.kind == "building":
+		# Shift-click adds buildings of the same type; anything else replaces.
+		var cur := world.get_entity(current[0]) if not current.is_empty() else null
+		if cur == null or cur.kind != "building" or cur.type != first.type:
+			return picked.duplicate()
+		var merged: Array = current.duplicate()
+		for id in picked:
+			if not merged.has(id):
+				merged.append(id)
+		merged.sort()
+		return merged
 	var out: Array = []
 	for id in current:
 		var e := world.get_entity(id)
