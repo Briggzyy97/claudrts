@@ -219,6 +219,28 @@ func test_panel_hides_fogged_enclave_info() -> void:
 	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Guarded (3)")
 
 
+func test_panel_never_infers_unguarded_through_fog() -> void:
+	var w := World.new(GameMap.new(40), 2)
+	var en := w.spawn_building(-1, "signal_keepers", Vector2i(20, 20))  # centre (21.5, 21.5)
+	w.make_guard(w.spawn_unit(-1, "warden", Vector2i(27, 21)), en)  # 5.5 tiles east, fogged
+	w.explored[0].fill(1)
+	for y in range(19, 24):  # footprint and its ring in view, the guard's tile not
+		for x in range(19, 24):
+			w.visible[0][y * w.map.size + x] = 1
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Guards not in sight")
+	w.remove_entity(w.sorted_ids()[-1])  # even with no guards left, the area isn't all in view
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Guards not in sight")
+	w.visible[0].fill(1)
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Unguarded", "whole guard area in view")
+	en.owner = 1
+	w.visible[0].fill(0)
+	for y in range(19, 24):
+		for x in range(19, 24):
+			w.visible[0][y * w.map.size + x] = 1
+	assert_eq(SelectionPanel.enclave_status(w, 0, en), "Owned", "owned enclaves have no guards (capture needs them dead)")
+	assert_eq(SelectionPanel.enclave_status(w, 1, en), "Owned", "owner always knows")
+
+
 func test_panel_owner_text() -> void:
 	assert_eq(SelectionPanel.owner_text(0, -1), "Neutral")
 	assert_eq(SelectionPanel.owner_text(0, 0), "Player 1 (you)")

@@ -132,6 +132,9 @@ static func enclave_status(world: World, player: int, e: Entity) -> String:
 	if e.capture_progress > 0:
 		return "Capturing · %d%%" % (100 * e.capture_progress / Defs.CAPTURE_TICKS)
 	if e.owner < 0:
+		# Owned enclaves never have guards (capture needs them dead; no respawn once owned).
+		if not _guard_area_visible(world, player, e):
+			return "Guards not in sight"  # can't tell "none left" from "out of view"
 		return "Unguarded"
 	if own:
 		var tid := _trait_id(e.type)
@@ -140,6 +143,23 @@ static func enclave_status(world: World, player: int, e: Entity) -> String:
 		if world.trait_paid[player].has(tid):
 			return "Trait suspended"
 	return "Owned"
+
+
+## Every in-map tile whose centre is within GUARD_LEASH of the enclave centre (as far
+## as a guard can ever be) is currently visible to the player.
+static func _guard_area_visible(world: World, player: int, e: Entity) -> bool:
+	var r := Defs.GUARD_LEASH
+	var c := Fx.to_tile(e.pos)
+	var r2 := r * Fx.SCALE * r * Fx.SCALE
+	for dy in range(-r - 1, r + 2):
+		for dx in range(-r - 1, r + 2):
+			var t := c + Vector2i(dx, dy)
+			if not world.map.in_bounds(t):
+				continue
+			var d := Fx.tile_center(t) - e.pos
+			if d.x * d.x + d.y * d.y <= r2 and not world.is_visible(player, t):
+				return false
+	return true
 
 
 static func _footprint_visible(world: World, player: int, e: Entity) -> bool:
