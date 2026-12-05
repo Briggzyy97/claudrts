@@ -21,3 +21,12 @@ func test_driver_delivers_queued_commands_once():
 	d.advance(0.05)
 	assert_eq(u.order, "move")
 	assert_eq(d.pending.size(), 0)
+
+
+func test_driver_calls_on_tick_after_each_step():
+	var w := MatchSetup.create(1)
+	var d := SimDriver.new(w)
+	var ticks: Array = []
+	d.on_tick = func() -> void: ticks.append(w.tick)  # capturing d would be a ref cycle
+	d.advance(0.15)
+	assert_eq(ticks, [1, 2, 3])

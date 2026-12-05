@@ -9,6 +9,8 @@ const EPSILON := 1e-6
 var world: World
 var pending: Array = []
 var accumulator: float = 0.0
+## Optional, called after every World.step (view effects diff once per tick).
+var on_tick: Callable = Callable()
 
 
 func _init(p_world: World) -> void:
@@ -33,6 +35,8 @@ func advance(delta: float) -> int:
 		var cmds := pending
 		pending = []
 		world.step(cmds)
+		if on_tick.is_valid():
+			on_tick.call()
 		accumulator -= dt
 		ran += 1
 	if accumulator + EPSILON >= dt:

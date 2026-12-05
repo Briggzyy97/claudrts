@@ -27,6 +27,11 @@ var _place_hint: Label
 var _hint_is_amove := false
 var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
 var _footprints: Dictionary = {}  # building id -> [tile, footprint] whose props MapView hides
+var fx_view: FxView
+var fx_logic := FxLogic.new()
+var _fx_events: Array = []  # gathered per sim tick, played once per frame
+var _fx_slow_at := 0.0  # next smoke / capture ring refresh (seconds)
+const FX_SLOW_INTERVAL := 0.25  # smoke and capture rings refresh at 4 Hz
 
 
 func _ready() -> void:
@@ -86,6 +91,11 @@ func _ready() -> void:
 	capture_bars = CaptureBars.new()
 	capture_bars.name = "CaptureBars"
 	add_child(capture_bars)
+	fx_view = FxView.new()
+	fx_view.name = "FxView"
+	fx_view.player = local_player
+	fx_view.entity_view = entity_view
+	add_child(fx_view)
 	selection.game = self
 	hud.idle_pressed.connect(func() -> void: selection.select_idle())
 	selection.placement = placement
@@ -110,6 +120,9 @@ func _ready() -> void:
 		_demo_minimap()
 	if demo_hud and screenshot_mode:
 		_demo_hud()
+	# Effects start now: demo fast-forwards above are not replayed as a burst.
+	fx_logic.diff(world, local_player)
+	driver.on_tick = func() -> void: _fx_events.append_array(fx_logic.diff(world, local_player))
 	_sync_view()
 	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode) or (demo_research and screenshot_mode) \
 			or (demo_enclave and screenshot_mode) or (demo_minimap and screenshot_mode):
@@ -174,6 +187,7 @@ func _sync_view() -> void:
 	entity_view.sync(world, driver.alpha(), Time.get_ticks_msec() / 1000.0)
 	health_bars.sync(world, entity_view)
 	capture_bars.sync(world, entity_view, local_player)
+	_sync_fx()
 	selection_panel.show_selection(world, local_player, selection.selected)
 	command_card.show_buttons(selection.current_buttons(), world.stock[local_player])
 	_sync_alerts()
@@ -191,6 +205,20 @@ func _sync_view() -> void:
 		var state := "" if placement.valid else "  ·  can't build here"
 		_place_hint.text = "Placing %s%s   —   Left-click: place   Shift: keep placing   Right-click / Esc: cancel" % [
 				UiStyle.display_name(placement.type), state]
+
+
+## Plays the effect events gathered since the last frame; smoke and capture rings at 4 Hz.
+func _sync_fx() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if not _fx_events.is_empty():
+		fx_view.play(_fx_events, world)
+		_fx_events = []
+	fx_view.advance(get_process_delta_time(), world)
+	if now >= _fx_slow_at:
+		_fx_slow_at = now + FX_SLOW_INTERVAL
+		fx_view.set_smoke(fx_logic.damaged_buildings(world, local_player),
+				fx_logic.working_buildings(world, local_player), world)
+		fx_view.set_capture(world)
 
 
 ## Hides MapView props under buildings: a building's footprint is registered when the
@@ -534,7 +562,7 @@ func _demo_fog() -> void:
 	driver.advance(driver.tick_length())  # first step reveals the start area
 	var shelter := _demo_building(p, "shelter", c + Vector2i(-5, -2))
 	_demo_building(p, "farm", c + Vector2i(-5, 2))
-	_demo_building(p, "scrapyard", c + Vector2i(3, -2))
+	var yard := _demo_building(p, "scrapyard", c + Vector2i(3, -2))
 	_demo_building(p, "fuel_depot", c + Vector2i(3, 2))
 	_demo_building(p, "watchtower", c + Vector2i(1, -4))
 	for i in 3:
@@ -570,6 +598,9 @@ func _demo_fog() -> void:
 		em.hp = em.max_hp * 40 / 100
 	if shelter != null:
 		shelter.hp = shelter.max_hp * 70 / 100
+	if yard != null:
+		yard.hp = yard.max_hp * 35 / 100  # below half: smokes
+	hub.queue.append("scavenger")  # a busy hub puffs light chimney smoke
 	if mine.size() > 1 and mine[1] != null:
 		mine[1].hp = mine[1].max_hp * 25 / 100
 	if scavs.size() > 1:
