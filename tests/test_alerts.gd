@@ -110,29 +110,61 @@ func test_one_shot_killed_unit_alerts_at_last_tile() -> void:
 	assert_eq(log.latest.tile, Vector2i(10, 10))
 
 
-func test_destroyed_building_alerts_but_depleted_farm_does_not() -> void:
+func test_real_gathering_depleting_a_farm_does_not_alert() -> void:
 	var w := _w()
-	var farm := w.spawn_building(0, "farm", Vector2i(10, 10))
-	farm.amount = 0
+	w.spawn_building(0, "hub", Vector2i(1, 1))
+	var f := w.spawn_building(0, "farm", Vector2i(6, 1))
+	f.amount = 3
+	var u := w.spawn_unit(0, "scavenger", Vector2i(5, 1))
+	var log := AlertLog.new()
+	w.step([Commands.gather(0, [u.id], f.id)])
+	var alerts := 0
+	for i in 600:
+		w.step([])
+		alerts += log.update(w, 0, w.tick).size()
+	assert_eq(w.get_entity(f.id), null, "farm depleted and removed")
+	assert_eq(alerts, 0)
+
+
+func test_damaged_building_destroyed_alerts() -> void:
+	var w := _w()
 	var rax := w.spawn_building(0, "barracks", Vector2i(40, 40))
 	var log := AlertLog.new()
 	log.update(w, 0, 0)
-	w.remove_entity(farm.id)
-	assert_eq(log.update(w, 0, 1).size(), 0, "depleted farm")
+	rax.hp -= 10
+	rax.last_attacker = -1
+	log.update(w, 0, 1)
+	_forget(log)
 	w.remove_entity(rax.id)
-	var a := log.update(w, 0, 2)
+	var a := log.update(w, 0, 300)
 	assert_eq(a.size(), 1)
 	assert_eq([a[0].kind, a[0].tile], ["building", Vector2i(40, 40)])
 
 
-func test_farm_with_food_left_destroyed_alerts() -> void:
+func test_full_hp_building_removed_does_not_alert() -> void:
 	var w := _w()
-	var farm := w.spawn_building(0, "farm", Vector2i(10, 10))
-	farm.amount = 120
+	var rax := w.spawn_building(0, "barracks", Vector2i(40, 40))
 	var log := AlertLog.new()
 	log.update(w, 0, 0)
-	w.remove_entity(farm.id)
-	assert_eq(log.update(w, 0, 1).size(), 1)
+	w.remove_entity(rax.id)
+	assert_eq(log.update(w, 0, 1).size(), 0)
+
+
+func test_captured_enclave_alerts() -> void:
+	var w := _w()
+	var en := w.spawn_building(0, "signal_keepers", Vector2i(30, 30))
+	var log := AlertLog.new()
+	log.update(w, 0, 0)
+	en.owner = 1
+	var a := log.update(w, 0, 1)
+	assert_eq(a.size(), 1)
+	assert_eq([a[0].kind, a[0].tile], ["enclave", Vector2i(30, 30)])
+	assert_eq(AlertLog.banner_text("enclave"), "Enclave lost")
+
+
+## Lets the throttle window of earlier alerts lapse for the next update.
+func _forget(log: AlertLog) -> void:
+	log._recent.clear()
 
 
 func test_same_tick_update_is_skipped() -> void:

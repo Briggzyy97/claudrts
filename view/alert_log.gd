@@ -9,7 +9,7 @@ const WINDOW := 200  # ticks (10 s at 20 Hz)
 var latest: Dictionary = {}  # last raised alert, {} until one exists
 var _hp: Dictionary = {}  # id -> hp of the player's own entities
 var _recent: Array = []  # alerts raised within WINDOW
-var _last: Dictionary = {}  # id -> {tile, kind, farm_empty} of the player's own entities
+var _last: Dictionary = {}  # id -> {tile, kind, damaged} of the player's own entities
 var _last_tick := -1  # tick of the previous update; repeated calls on the same tick are skipped
 
 
@@ -27,7 +27,7 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		if e.owner != player or (e.kind != "unit" and e.kind != "building"):
 			continue
 		snap[id] = e.hp
-		last[id] = {"tile": _tile_of(e), "kind": e.kind, "farm_empty": e.type == "farm" and e.amount <= 0}
+		last[id] = {"tile": _tile_of(e), "kind": e.kind, "damaged": e.hp < e.max_hp}
 		if not _hp.has(id) or e.hp >= _hp[id]:
 			continue
 		if not _hostile_source(world, e, player):
@@ -39,14 +39,22 @@ func update(world: World, player: int, now_ticks: int) -> Array:
 		_recent.append(alert)
 		out.append(alert)
 		latest = alert
-	# Own entities that vanished since the last call: killed (a depleted farm is expected).
+	# Own entities gone since the last call. Units may die from any hp. A building at full
+	# hp cannot be destroyed in one tick, so one that vanishes undamaged was used up (an
+	# emptied farm) and stays quiet. A building still in the world under another owner
+	# is a captured enclave.
 	for id in _last:
 		if last.has(id):
 			continue
 		var gone: Dictionary = _last[id]
-		if gone.farm_empty or _throttled(gone.tile):
+		var kind: String = gone.kind
+		if world.get_entity(id) != null:
+			kind = "enclave"
+		elif kind == "building" and not gone.damaged:
 			continue
-		var alert := {"tile": gone.tile, "kind": gone.kind, "tick": now_ticks}
+		if _throttled(gone.tile):
+			continue
+		var alert := {"tile": gone.tile, "kind": kind, "tick": now_ticks}
 		_recent.append(alert)
 		out.append(alert)
 		latest = alert
@@ -75,4 +83,6 @@ static func _tile_of(e: Entity) -> Vector2i:
 
 
 static func banner_text(kind: String) -> String:
+	if kind == "enclave":
+		return "Enclave lost"
 	return "Your base is under attack" if kind == "building" else "Your units are under attack"
