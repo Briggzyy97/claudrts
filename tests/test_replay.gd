@@ -18,14 +18,14 @@ func test_economy_progresses_in_replay() -> void:
 	var sched := Replay.sample_schedule(w)
 	for t in 2400:
 		w.step(sched.get(t, []))
-	assert_true(w.stock[0].scrap > 200)
+	assert_true(w.stock[0].scrap > 150)  # replay spends 50 scrap on salvage_tools at tick 1200
 	assert_true(w.stock[1].food > 200)
 
 
 ## Golden hash: pins the whole simulation's behaviour for seed 21. Any change to sim
 ## behaviour (rules, pathfinding, map generation, tie-breaks) changes this value; update
 ## it deliberately, and only after confirming the new behaviour is intended.
-const GOLDEN_HASH_SEED21_T2400 := 3327658745
+const GOLDEN_HASH_SEED21_T2400 := 4017178469
 
 
 func test_golden_hash() -> void:
@@ -34,7 +34,7 @@ func test_golden_hash() -> void:
 
 
 ## Same idea for the extended schedule (shelter, train, attack) over 3000 ticks.
-const GOLDEN_HASH_SEED21_T3000 := 2274713798
+const GOLDEN_HASH_SEED21_T3000 := 3239888136
 
 
 func test_golden_hash_3000() -> void:
@@ -54,3 +54,13 @@ func test_replay_completes_shelter_and_raises_pop_cap() -> void:
 			done += 1
 	assert_eq(done, 1)
 	assert_eq(Economy.pop_cap(w, 0), 10)
+
+
+## The tick-1200 research order is affordable in the replay (food 150, scrap 190 at that
+## tick) and finishes by tick 1800, so it must be researched by tick 3000.
+func test_replay_completes_salvage_tools() -> void:
+	var w := MatchSetup.create(21)
+	var sched := Replay.sample_schedule(w)
+	for t in 3000:
+		w.step(sched.get(t, []))
+	assert_true(w.researched[0].has("salvage_tools"))

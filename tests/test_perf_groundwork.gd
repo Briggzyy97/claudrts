@@ -67,4 +67,4 @@ func test_gathering_still_works_with_queued_paths() -> void:
 	var sched := Replay.sample_schedule(w)
 	for t in 2400:
 		w.step(sched.get(t, []))
-	assert_true(w.stock[0].scrap > 200)
+	assert_true(w.stock[0].scrap > 150)  # replay spends 50 scrap on salvage_tools at tick 1200

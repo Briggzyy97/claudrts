@@ -79,9 +79,10 @@ through commands or a sim-side hook.
 | Right-click an enemy unit or building | Attack it |
 | Right-click own unfinished building | Help build it (scavengers assist) |
 | Command card buttons | Click, or use the hotkey printed on the button |
-| Q W E R / A S D F (scavengers selected) | Build: Q shelter, W farm, E scrapyard, R fuel depot, A barracks, S watchtower, D wall, F hub |
+| Q W E R / A S D F / Z (scavengers selected) | Build: Q shelter, W farm, E scrapyard, R fuel depot, A barracks, S watchtower, D wall, F hub, Z workshop |
 | Q / W (production building selected) | Train the first / second unit the building offers (barracks: Q militia, W crossbow; hub: Q scavenger). With several buildings selected, each order goes to the one with the shortest queue |
-| X | Cancel the last queued unit (several buildings: in the one with the longest queue) |
+| Q W E R A S D F Z C V (hub / workshop selected) | Train buttons first, then one button per research not yet done (see Research & upgrades) |
+| X | Cancel the last queued unit or research (several buildings: in the one with the longest queue) |
 | Placing a building | Placement ghost follows the cursor (red = can't build). Left-click places, Shift + left-click keeps placing, right-click / Esc cancels |
 | Ctrl + 1..9 | Assign the current selection to a control group (units, or buildings of one type) |
 | Shift + 1..9 | Add the current selection to that group (only units to a unit group, same-type buildings to a building group) |
@@ -92,6 +93,34 @@ through commands or a sim-side hook.
 
 WASD panning was removed on purpose: W, A, S and D are command-card hotkeys (W farm / train, A barracks,
 S watchtower, D wall), so they would pan and order at once. Use the arrow keys or the screen edge.
+
+### Research & upgrades
+
+The Workshop (build hotkey **Z** with scavengers selected, 150 scrap, 30 s to build, 800 hp) researches
+combat and defence upgrades; the Hub researches economy upgrades. Costs are paid when the research is
+queued; a research needs no population and finishes after its time. Effects apply at once to all your
+current and future units / buildings. Each research can be done once per player, and only one copy may
+be queued at a time across all your buildings.
+
+| Research | Building | Cost | Time | Requires | Effect |
+| --- | --- | --- | --- | --- | --- |
+| Salvage Tools | Hub | 100 food, 50 scrap | 30 s | none | Workers gather 25% faster (gather time -25%) |
+| Pack Frames | Hub | 75 food, 75 scrap | 25 s | none | Workers carry +5 per trip |
+| Irrigation Ditches | Hub | 100 scrap, 25 fuel | 30 s | none | Farms completed afterwards hold +100 food (existing farms are not topped up) |
+| Honed Edges | Workshop | 100 scrap, 50 fuel | 35 s | none | Infantry (militia) +1 attack |
+| Scrap Plating | Workshop | 150 scrap, 50 fuel | 40 s | none | Military units +1 armor |
+| Heavy Plating | Workshop | 250 scrap, 100 fuel, 25 tech | 50 s | Scrap Plating | Military units +1 armor |
+| Tension Strings | Workshop | 100 scrap, 75 fuel | 35 s | none | Ranged units (crossbow) +1 range and +1 attack |
+| Fortified Walls | Workshop | 150 scrap | 30 s | none | Defensive buildings (walls, watchtowers) +2 armor |
+| Signal Lenses | Workshop | 75 scrap, 50 fuel | 25 s | none | Watchtowers +2 range and +2 sight |
+
+On the command card, research buttons come after the train buttons and take the following keys (so
+the hub shows Q scavenger, then W / E / R for its researches; the Workshop starts at Q). Researches
+already completed disappear from the card and the remaining buttons move up a key. X cancels the last
+queued item (unit or research) with a full refund. A research that cannot be queued is greyed out and
+says why: "Researching" (already queued somewhere), "Requires <research>", "Queue full" or "Not enough
+resources". The selection panel shows the research queue with progress; the card tooltip lists the
+effects.
 
 ### Winning
 

@@ -41,7 +41,7 @@ func test_gatherers_still_deliver_with_separation() -> void:
 	var sched := Replay.sample_schedule(w)
 	for t in 2400:
 		w.step(sched.get(t, []))
-	assert_true(w.stock[0].scrap > 200)
+	assert_true(w.stock[0].scrap > 150)  # replay spends 50 scrap on salvage_tools at tick 1200
 	assert_true(w.stock[1].food > 200)
 
 

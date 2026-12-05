@@ -32,6 +32,7 @@ static func sample_schedule(world: World) -> Dictionary:
 	if spot.x >= 0:
 		sched[100] = [Commands.build(0, [scavs[0][1]], "shelter", spot)]
 	sched[900] = [Commands.train(0, hubs[0].id, "scavenger")]
+	sched[1200] = [Commands.research(0, hubs[0].id, "salvage_tools")]
 	sched[1500] = [Commands.attack(1, [scavs[1][0]], hubs[0].id)]
 	return sched
 
