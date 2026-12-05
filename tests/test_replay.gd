@@ -90,11 +90,14 @@ func test_replay_guards_stay_leashed_and_enclaves_neutral() -> void:
 	var sched := Replay.sample_schedule(w)
 	for t in 3000:
 		w.step(sched.get(t, []))
+	var alive := 0
 	for id in w.sorted_ids():
 		var e: Entity = w.get_entity(id)
 		if _is_enclave(e):
 			assert_eq(e.owner, -1)
 		elif e.kind == "unit" and e.owner == -1 and e.home_id != -1:
+			alive += 1
 			var home: Entity = w.get_entity(e.home_id)
 			assert_true(home != null)
 			assert_true(Fx.dist(e.pos, home.pos) <= Defs.GUARD_LEASH * Fx.SCALE)
+	assert_true(alive > 0)
