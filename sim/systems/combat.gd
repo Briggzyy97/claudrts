@@ -41,7 +41,10 @@ static func update(world: World) -> void:
 					_update_attacker(world, e)
 			elif e.order == "move" and _is_guard(e):
 				_update_returning_guard(world, e)
-			elif e.order == "idle" and _is_military(e):
+			elif e.order == "move" and e.amove_goal.x >= 0 and is_military(e):
+				if (e.id + world.tick) % ACQUIRE_STAGGER == 0:
+					_try_acquire(world, e)
+			elif e.order == "idle" and is_military(e):
 				if _is_guard(e):
 					_update_idle_guard(world, e)
 				else:
@@ -171,7 +174,7 @@ static func _update_attacker(world: World, u: Entity) -> void:
 			_hit(world, u, t)
 		return
 	var def_sight := Stats.unit(world, u.owner, u.type, "sight") * Fx.SCALE * 3 / 2
-	if _is_military(u) and u.auto_target and dist_to(u, t) > def_sight:
+	if is_military(u) and u.auto_target and dist_to(u, t) > def_sight:
 		_give_up(world, u, t, false)
 		return
 	if Movement.arrived(u):
@@ -190,16 +193,25 @@ static func _cheb(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
-static func _is_military(u: Entity) -> bool:
+static func is_military(u: Entity) -> bool:
 	return u.kind == "unit" and bool(Defs.unit_def(u.type).get("military", false))
 
 
 ## Chase abandoned: idle; military units skip this target for a while when it is unreachable.
 static func _give_up(world: World, u: Entity, t: Entity, unreachable: bool) -> void:
-	if unreachable and _is_military(u):
+	if unreachable and is_military(u):
 		u.ignore_id = t.id
 		u.ignore_until = world.tick + IGNORE_TICKS
 	Gathering.go_idle(u)
+	_resume_amove(world, u)
+
+
+## An attack-moving unit whose fight ended heads on to its attack-move goal.
+static func _resume_amove(world: World, u: Entity) -> void:
+	if u.amove_goal.x < 0 or u.order != "idle":
+		return
+	u.order = "move"
+	Movement.plan_path(world, u, u.amove_goal)
 
 
 static func _hit(world: World, u: Entity, t: Entity) -> void:
@@ -226,8 +238,9 @@ static func _target_lost(world: World, u: Entity) -> void:
 	Gathering.go_idle(u)
 	if _is_guard(u):
 		_guard_walk_home(world, u)
-	elif _is_military(u):
+	elif is_military(u):
 		_try_acquire(world, u)
+		_resume_amove(world, u)
 
 
 static func _update_idle_military(world: World, u: Entity) -> void:

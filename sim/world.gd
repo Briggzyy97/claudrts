@@ -354,6 +354,8 @@ func _apply_command(cmd: Dictionary) -> void:
 			_cmd_assist(player, cmd, _builders(units))
 		"move":
 			_cmd_move(cmd, units)
+		"attack_move":
+			_cmd_move(cmd, units, true)
 		"gather":
 			_cmd_gather(cmd, _builders(units))
 		"stop":
@@ -458,6 +460,7 @@ func _cmd_rail(player: int, cmd: Dictionary, units: Array) -> void:
 		var t: Vector2i = free[moved]
 		moved += 1
 		Gathering.go_idle(u)
+		u.amove_goal = Vector2i(-1, -1)
 		u.pos = Fx.tile_center(t)
 		u.prev_pos = u.pos
 		u.tile = t
@@ -499,7 +502,7 @@ func _free_ring_tiles(b: Entity) -> Array:
 	return out
 
 
-func _cmd_move(cmd: Dictionary, units: Array) -> void:
+func _cmd_move(cmd: Dictionary, units: Array, attack_move: bool = false) -> void:
 	var raw = cmd.get("tile", null)
 	if typeof(raw) != TYPE_VECTOR2I:
 		return
@@ -515,10 +518,13 @@ func _cmd_move(cmd: Dictionary, units: Array) -> void:
 		var g := goal
 		if not goals.is_empty():
 			g = goals[mini(i, goals.size() - 1)]
+		if attack_move and Combat.is_military(u):
+			u.amove_goal = g
 		Movement.plan_path(self, u, g)
 
 
 func _clear_gather(u: Entity) -> void:
+	u.amove_goal = Vector2i(-1, -1)
 	u.gather_res = ""
 	u.gather_state = ""
 	u.target_id = -1
@@ -635,6 +641,8 @@ func state_hash() -> int:
 				e.capture_player, e.capture_progress, e.guard_timer, e.guard_spawns,
 			]
 		)
+		if e.amove_goal.x >= 0:  # omitted unless attack-moving
+			parts[parts.size() - 1] += ",am%d:%d" % [e.amove_goal.x, e.amove_goal.y]
 	for p in researched.size():
 		var ids: Array = researched[p].keys()
 		ids.sort()

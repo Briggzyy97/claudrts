@@ -42,5 +42,9 @@ static func attack(player: int, unit_ids: Array, target_id: int) -> Dictionary:
 	return {"type": "attack", "player": player, "units": unit_ids, "target": target_id}
 
 
+static func attack_move(player: int, unit_ids: Array, tile: Vector2i) -> Dictionary:
+	return {"type": "attack_move", "player": player, "units": unit_ids, "tile": tile}
+
+
 static func rail(player: int, unit_ids: Array, station_id: int) -> Dictionary:
 	return {"type": "rail", "player": player, "units": unit_ids, "station": station_id}

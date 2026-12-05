@@ -29,6 +29,7 @@ static func update(world: World) -> void:
 			u.tile = Fx.to_tile(u.pos)
 		if u.order == "move" and arrived(u):
 			u.order = "idle"
+			u.amove_goal = Vector2i(-1, -1)
 
 
 ## Whether a unit standing on `from` may walk to the adjacent waypoint `to`: `to` passable

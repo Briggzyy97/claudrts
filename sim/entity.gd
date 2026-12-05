@@ -37,6 +37,7 @@ var repath_at: int = 0  # earliest tick for the next chase re-plan
 var chase_tile: Vector2i = Vector2i(-1, -1)  # tile of the unit when it last planned a chase
 var ignore_id: int = -1  # target auto-acquire skips (found unreachable)
 var ignore_until: int = 0
+var amove_goal: Vector2i = Vector2i(-1, -1)  # attack-move destination (-1 = none)
 var auto_target: bool = false  # current attack target was auto-acquired (leash applies)
 var home_id: int = -1  # guards: id of the enclave they defend (-1 = not a guard)
 var home_tile: Vector2i = Vector2i(-1, -1)  # guards: tile they return to

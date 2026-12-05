@@ -239,3 +239,12 @@ static func tiles_to_footprint(t: Vector2i, b: Entity) -> int:
 	var dx := maxi(maxi(b.tile.x - t.x, t.x - (b.tile.x + f - 1)), 0)
 	var dy := maxi(maxi(b.tile.y - t.y, t.y - (b.tile.y + f - 1)), 0)
 	return maxi(dx, dy)
+
+
+## T-mode left-click: an attack_move command for the selected own units to `tile`.
+## Empty when the selection holds no own unit.
+static func attack_move_commands(world: World, player: int, selection: Array, tile: Vector2i) -> Array:
+	var ids: Array = world.owned_units(player, selection)
+	if ids.is_empty():
+		return []
+	return [Commands.attack_move(player, ids, tile)]

@@ -12,6 +12,7 @@ var selected: Array = []  # own units, own buildings of one type, or one visible
 var groups := ControlGroups.new()
 var placement: Placement  # set by game.gd
 
+var attack_move_mode := false  # T pressed: next left-click on ground attack-moves
 var _dragging := false
 var _drag_start := Vector2.ZERO
 var _drag_end := Vector2.ZERO
@@ -48,7 +49,9 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		match mb.button_index:
 			MOUSE_BUTTON_LEFT:
-				if mb.pressed and placement != null and placement.active():
+				if mb.pressed and attack_move_mode:
+					_attack_move_click(mb.position, mb.shift_pressed)
+				elif mb.pressed and placement != null and placement.active():
 					_place(mb.position, mb.shift_pressed)
 				elif mb.pressed:
 					_pending_double = mb.double_click
@@ -62,7 +65,9 @@ func _gui_input(event: InputEvent) -> void:
 					queue_redraw()
 			MOUSE_BUTTON_RIGHT:
 				if mb.pressed:
-					if placement != null and placement.active():
+					if attack_move_mode:
+						attack_move_mode = false
+					elif placement != null and placement.active():
 						placement.cancel()
 					else:
 						_right_click(mb.position)
@@ -88,7 +93,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	var code := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
 	if code == KEY_ESCAPE:
-		if placement != null and placement.active():
+		if attack_move_mode:
+			attack_move_mode = false
+		elif placement != null and placement.active():
 			placement.cancel()
 		else:
 			_set_selection([])
@@ -118,6 +125,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
+		return
+	if code == KEY_T and not k.shift_pressed:
+		if _owns_selection() and not _units_selected().is_empty():
+			attack_move_mode = true
+			if placement != null and placement.active():
+				placement.cancel()
+		get_viewport().set_input_as_handled()
 		return
 	var key := OS.get_keycode_string(code)
 	var b := CommandCard.button_for_key(current_buttons(), key)
@@ -182,6 +196,20 @@ func _builders() -> Array:
 		if e != null and e.kind == "unit" and Defs.unit_def(e.type).get("builder", false):
 			out.append(id)
 	return out
+
+
+func _units_selected() -> Array:
+	return game.world.owned_units(game.local_player, selected)
+
+
+func _attack_move_click(screen: Vector2, keep: bool) -> void:
+	var t: Variant = _tile_at(screen)
+	if t == null:
+		return
+	for cmd in OrderLogic.attack_move_commands(game.world, game.local_player, selected, t):
+		game.driver.queue(cmd)
+	if not keep:
+		attack_move_mode = false
 
 
 func _place(screen: Vector2, keep: bool) -> void:
@@ -250,6 +278,8 @@ func _owns_selection() -> bool:
 
 func _set_selection(ids: Array) -> void:
 	selected = ids
+	if _units_selected().is_empty():
+		attack_move_mode = false
 	game.entity_view.set_selected(selected)
 	if placement != null and placement.active() and _builders().is_empty():
 		placement.cancel()

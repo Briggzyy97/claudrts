@@ -157,7 +157,12 @@ func _sync_view() -> void:
 	capture_bars.sync(world, entity_view, local_player)
 	selection_panel.show_selection(world, local_player, selection.selected)
 	command_card.show_buttons(selection.current_buttons(), world.stock[local_player])
-	_place_hint.visible = placement.active()
+	_place_hint.visible = placement.active() or selection.attack_move_mode
+	if selection.attack_move_mode and not placement.active():
+		_place_hint.text = "Attack-move — left-click a destination   Shift: keep   Esc / right-click: cancel"
+		_place_hint.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
+	else:
+		_place_hint.remove_theme_color_override("font_color")
 	if placement.active():
 		var state := "" if placement.valid else "  ·  can't build here"
 		_place_hint.text = "Placing %s%s   —   Left-click: place   Shift: keep placing   Right-click / Esc: cancel" % [

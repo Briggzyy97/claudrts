@@ -106,6 +106,7 @@ static func _next_to_dropoff(world: World, u: Entity) -> bool:
 ## queued path has been computed: an unreachable t sends the unit idle (keeping carry).
 static func start_gather(world: World, u: Entity, target: Entity) -> void:
 	var res := res_of(target)
+	u.amove_goal = Vector2i(-1, -1)
 	u.order = "gather"
 	u.target_id = target.id
 	u.gather_res = res
