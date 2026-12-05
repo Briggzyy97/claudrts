@@ -11,7 +11,8 @@ const PROP_CHUNK := 32
 const BED_Y := -0.25
 const LEDGE_Y := -0.125
 const LEDGE_W := 0.125
-const WATER_Y := -0.1  # placeholder surface (Task 5 replaces water rendering)
+const WATER_Y := -0.1
+const WATER_SHADER := preload("res://shaders/water.gdshader")
 const OUTSKIRTS_RING := 4  # tiles of wasteland ground around the map
 const CLIFF_DROP := 1.0
 
@@ -24,7 +25,7 @@ const COL_LOWLAND := Color("#3c3b31")
 const SHADOW_PROPS := ["ruin_wall_a", "ruin_wall_b", "ruin_slab", "ruin_pillar", "reeds"]
 
 var ground: Node3D  # chunk MeshInstance3Ds
-var water: MultiMeshInstance3D
+var water: MeshInstance3D
 var props: Dictionary = {}  # "type@cx,cy" (prop type and PROP_CHUNK cell) -> MultiMeshInstance3D
 
 var _prop_xforms: Dictionary = {}  # props key -> Array[Transform3D] (as placed)
@@ -324,26 +325,59 @@ func _multimesh(mesh: Mesh, count: int, node_name: String) -> MultiMeshInstance3
 	return mmi
 
 
-## Placeholder flat water surface over each water tile (Task 5 replaces it).
-func _build_water(map: GameMap) -> MultiMeshInstance3D:
-	var tiles: Array[Vector2i] = []
+## Shore distance of the water-surface corner (cx, cy): 0 on a land edge, 1 at >= 2
+## tiles from land (distance to the nearest land tile's rectangle; off-map is land).
+static func shore_value(map: GameMap, cx: int, cy: int) -> float:
+	var best := 2.0
+	for ty in range(cy - 2, cy + 2):
+		for tx in range(cx - 2, cx + 2):
+			if map.in_bounds(Vector2i(tx, ty)) and map.get_terrain(Vector2i(tx, ty)) == GameMap.WATER:
+				continue
+			var dx := maxf(maxf(tx - cx, cx - (tx + 1)), 0.0)
+			var dy := maxf(maxf(ty - cy, cy - (ty + 1)), 0.0)
+			best = minf(best, sqrt(dx * dx + dy * dy))
+	return best * 0.5
+
+
+## One merged mesh of every water tile at WATER_Y; vertex colour R = shore distance
+## (see shore_value), animated by shaders/water.gdshader.
+func _build_water(map: GameMap) -> MeshInstance3D:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var shore: Dictionary = {}  # corner -> shore value
 	for y in map.size:
 		for x in map.size:
-			if map.get_terrain(Vector2i(x, y)) == GameMap.WATER:
-				tiles.append(Vector2i(x, y))
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE
-	plane.material = FogView.lit_material({
-		"albedo_color": COL_WATER,
-		"roughness": 0.08,
-		"metallic": 0.3,
-		"specular": 0.8,
-	})
-	var mmi := _multimesh(plane, tiles.size(), "Water")
+			if map.get_terrain(Vector2i(x, y)) != GameMap.WATER:
+				continue
+			var base := verts.size()
+			for c in [Vector2i(x, y), Vector2i(x + 1, y), Vector2i(x + 1, y + 1), Vector2i(x, y + 1)]:
+				if not shore.has(c):
+					shore[c] = shore_value(map, c.x, c.y)
+				verts.append(Vector3(c.x, WATER_Y, c.y))
+				cols.append(Color(shore[c], 0.0, 0.0, 1.0))
+				norms.append(Vector3.UP)
+			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	var mmi := MeshInstance3D.new()
+	mmi.name = "Water"
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in tiles.size():
-		var t := tiles[i]
-		mmi.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(t.x + 0.5, WATER_Y, t.y + 0.5)))
+	if verts.is_empty():
+		return mmi
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.custom_aabb = AABB(Vector3(0, WATER_Y - 0.1, 0), Vector3(map.size, 0.2, map.size))
+	var mat := ShaderMaterial.new()
+	mat.shader = WATER_SHADER
+	mesh.surface_set_material(0, mat)
+	mmi.mesh = mesh
+	mmi.material_override = mat
 	return mmi
 
 

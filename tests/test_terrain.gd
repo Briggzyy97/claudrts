@@ -117,3 +117,41 @@ func test_props_hidden_under_building() -> void:
 	for k in tiles:
 		assert_eq(mv.visible_prop_count(k), before[k], "restored on %s" % k)
 	mv.free()
+
+
+func _lake_view() -> MapView:
+	var map := GameMap.new(12)
+	for y in range(3, 8):
+		for x in range(3, 8):
+			map.set_terrain(Vector2i(x, y), GameMap.WATER)
+	var mv := MapView.new()
+	mv.build(map)
+	return mv
+
+
+func test_water_shore_values() -> void:
+	var mv := _lake_view()
+	var arrays := mv.water.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	assert_true(verts.size() > 0, "water mesh has vertices")
+	var seen_centre := false
+	for i in verts.size():
+		var v := verts[i]
+		if is_equal_approx(v.x, 3.0) or is_equal_approx(v.x, 8.0) or is_equal_approx(v.z, 3.0) or is_equal_approx(v.z, 8.0):
+			assert_true(cols[i].r <= 0.05, "rim vertex %s shore %f" % [v, cols[i].r])
+		if is_equal_approx(v.x, 5.0) and is_equal_approx(v.z, 5.0):
+			seen_centre = true
+			assert_true(cols[i].r >= 0.95, "centre shore %f" % cols[i].r)
+	assert_true(seen_centre, "centre vertex exists")
+	mv.free()
+
+
+func test_water_material_is_shader() -> void:
+	var mv := _lake_view()
+	assert_eq(mv.water.name, &"Water", "node name")
+	var mat := mv.water.material_override as ShaderMaterial
+	assert_true(mat != null, "material_override is a ShaderMaterial")
+	if mat != null:
+		assert_true(mat.shader.resource_path.ends_with("water.gdshader"), "water shader path")
+	mv.free()
