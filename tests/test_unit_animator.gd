@@ -26,7 +26,7 @@ func test_walk_bob_periodic() -> void:
 
 
 func test_attack_lunge() -> void:
-	var s := {"moving": false, "speed": 0.0, "attacking": true, "attack_phase": 0.0, "gathering": false, "seed": 1}
+	var s := {"moving": false, "speed": 0.0, "attacking": true, "attack_phase": 0.05, "gathering": false, "seed": 1}
 	assert_true(UnitAnimator.pose(s, 1.0).lunge > 0.0)
 	s["attack_phase"] = 0.5
 	assert_eq(UnitAnimator.pose(s, 1.0).lunge, 0.0)
@@ -85,3 +85,10 @@ func test_ranged_recoil_and_ease() -> void:
 	var f0: float = UnitAnimator.pose(s, 0.0).lunge
 	s["attack_phase"] = 0.1
 	assert_true(UnitAnimator.pose(s, 0.0).lunge > f0)  # eased in, peak at 0.1
+
+
+func test_is_ranged() -> void:
+	for t in ["crossbow", "sentinel"]:
+		assert_true(UnitAnimator.is_ranged(t))
+	for t in ["militia", "warden", "scavenger"]:
+		assert_false(UnitAnimator.is_ranged(t))

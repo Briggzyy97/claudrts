@@ -26,7 +26,7 @@ static func pose(state: Dictionary, t: float) -> Dictionary:
 	if state.get("attacking", false):
 		var p: float = state.get("attack_phase", 1.0)
 		if p < 0.5:
-			var env := lerpf(0.4, 1.0, p / 0.1) if p < 0.1 else 1.0 - (p - 0.1) / 0.4
+			var env := lerpf(0.0, 1.0, p / 0.1) if p < 0.1 else 1.0 - (p - 0.1) / 0.4
 			lunge = (-MAX_RECOIL if state.get("ranged", false) else MAX_LUNGE) * env
 	return {"offset": offset, "tilt": tilt, "lunge": lunge}
 
@@ -35,3 +35,8 @@ static func pose(state: Dictionary, t: float) -> Dictionary:
 static func is_moving(prev: Vector2i, cur: Vector2i) -> bool:
 	var d := Vector2(cur - prev).length()
 	return d > 0.0 and d <= float(MAX_STEP_MILLI)
+
+
+## Ranged units (attack range over 2 tiles) recoil instead of lunging.
+static func is_ranged(type: String) -> bool:
+	return Defs.unit_def(type).get("range", 0) > 2000

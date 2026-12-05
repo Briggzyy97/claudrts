@@ -221,13 +221,14 @@ func _update(mi: MeshInstance3D, e: Entity, alpha: float, world: World) -> void:
 	mi.position = w
 
 
+## Animation inputs for a unit, derived from sim state (cooldown phase, movement, gather state).
 func _anim_state(e: Entity, world: World) -> Dictionary:
 	var def := Defs.unit_def(e.type)
 	var max_cd: int = maxi(def.get("cooldown", 1), 1)
 	return {
 		"moving": UnitAnimator.is_moving(e.prev_pos, e.pos),
 		"speed": float(def.get("speed", 54)) * float(World.TICK_RATE) / 1000.0,
-		"ranged": def.get("range", 0) > 2000,
+		"ranged": UnitAnimator.is_ranged(e.type),
 		"attacking": e.cooldown > 0 and world.entities.has(e.target_id),
 		"attack_phase": 1.0 - float(e.cooldown) / float(max_cd),
 		"gathering": e.gather_state == "harvesting",

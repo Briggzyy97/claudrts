@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders scenes/game.tscn and saves the viewport as a PNG.
 ## Usage: godot --path . -s tools/screenshot.gd -- --out=<path.png> [--seed=N] [--demo-gather] [--demo-select]
-##        [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--demo-minimap] [--demo-hud] [--cam-height=H] [--focus=X,Y]
+##        [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--demo-minimap] [--demo-hud] [--cam-height=H] [--kill-units=N] [--focus=X,Y]
 
 const WAIT_FRAMES := 30
 
@@ -51,8 +51,9 @@ func _process(_delta: float) -> bool:
 				var e: Entity = game.world.entities[id]
 				if e.kind == "unit" and ev.nodes.has(id) and ev.nodes[id].visible:
 					ids.append(id)
-			var f: Vector3 = game.get_node("RtsCamera").focus  # nearest the view centre first
-			ids.sort_custom(func(a, b): return ViewRules_dist(game.world, a, f) < ViewRules_dist(game.world, b, f))
+			var rts_cam := game.get_node_or_null("RtsCamera")
+			var f: Vector3 = rts_cam.focus if rts_cam != null else Vector3.ZERO  # nearest the view centre first
+			ids.sort_custom(func(a, b): return _dist_to_centre(game.world, a, f) < _dist_to_centre(game.world, b, f))
 			for id in ids.slice(0, _kill):
 				game.world.remove_entity(id)
 	if _frames < WAIT_FRAMES:
@@ -65,5 +66,5 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-static func ViewRules_dist(w: World, id: int, f: Vector3) -> float:
+static func _dist_to_centre(w: World, id: int, f: Vector3) -> float:
 	return Vector2(w.entities[id].pos).distance_to(Vector2(f.x, f.z) * 1000.0)
