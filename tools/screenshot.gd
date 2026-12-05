@@ -9,6 +9,7 @@ var _frames := 0
 var _out := "user://screenshot.png"
 var _cam_height := -1.0
 var _focus := Vector2(-1, -1)
+var _kill := 0  # --kill-units=N: remove N visible units just before capture (shows corpses)
 
 
 func _initialize() -> void:
@@ -19,6 +20,8 @@ func _initialize() -> void:
 			var parts := arg.substr("--focus=".length()).split(",")
 			if parts.size() == 2:
 				_focus = Vector2(float(parts[0]), float(parts[1]))
+		elif arg.begins_with("--kill-units="):
+			_kill = int(arg.substr("--kill-units=".length()))
 		elif arg.begins_with("--cam-height="):
 			_cam_height = float(arg.substr("--cam-height=".length()))
 	var scene: PackedScene = load("res://scenes/game.tscn")
@@ -39,6 +42,19 @@ func _process(_delta: float) -> bool:
 		var cam := root.get_node_or_null("Game/RtsCamera")
 		if cam != null:
 			cam.look_at_ground(Vector3(_focus.x + 0.5, 0.0, _focus.y + 0.5))
+	if _kill > 0 and _frames == WAIT_FRAMES - 2:
+		var game := root.get_node_or_null("Game")
+		if game != null:
+			var ev: EntityView = game.entity_view
+			var ids: Array = []
+			for id in game.world.entities:
+				var e: Entity = game.world.entities[id]
+				if e.kind == "unit" and ev.nodes.has(id) and ev.nodes[id].visible:
+					ids.append(id)
+			var f: Vector3 = game.get_node("RtsCamera").focus  # nearest the view centre first
+			ids.sort_custom(func(a, b): return ViewRules_dist(game.world, a, f) < ViewRules_dist(game.world, b, f))
+			for id in ids.slice(0, _kill):
+				game.world.remove_entity(id)
 	if _frames < WAIT_FRAMES:
 		return false
 	DirAccess.make_dir_recursive_absolute(_out.get_base_dir())
@@ -47,3 +63,7 @@ func _process(_delta: float) -> bool:
 	print("screenshot ", _out, " ", img.get_size(), " err=", err)
 	quit(0 if err == OK else 1)
 	return true
+
+
+static func ViewRules_dist(w: World, id: int, f: Vector3) -> float:
+	return Vector2(w.entities[id].pos).distance_to(Vector2(f.x, f.z) * 1000.0)

@@ -4,11 +4,12 @@ extends RefCounted
 
 const BOB_HEIGHT := 0.06
 const MAX_LUNGE := 0.12
+const MAX_RECOIL := 0.05  # ranged units kick back instead of lunging
 const MAX_STEP_MILLI := 300
 
 
 ## state: moving, speed (tiles/s), attacking, attack_phase (0 = just fired .. 1 = ready),
-## gathering, seed. Returns {offset: Vector3, tilt: float (radians), lunge: float (metres)}.
+## gathering, seed, ranged (optional). Returns {offset: Vector3, tilt: float (radians), lunge: float (metres)}.
 static func pose(state: Dictionary, t: float) -> Dictionary:
 	var offset := Vector3.ZERO
 	var tilt := 0.0
@@ -25,7 +26,8 @@ static func pose(state: Dictionary, t: float) -> Dictionary:
 	if state.get("attacking", false):
 		var p: float = state.get("attack_phase", 1.0)
 		if p < 0.5:
-			lunge = MAX_LUNGE * (1.0 - p * 2.0)
+			var env := lerpf(0.4, 1.0, p / 0.1) if p < 0.1 else 1.0 - (p - 0.1) / 0.4
+			lunge = (-MAX_RECOIL if state.get("ranged", false) else MAX_LUNGE) * env
 	return {"offset": offset, "tilt": tilt, "lunge": lunge}
 
 

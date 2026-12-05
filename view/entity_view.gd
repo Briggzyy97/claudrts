@@ -25,6 +25,7 @@ var _materials: Dictionary = {}  # key -> Material
 var _heights: Dictionary = {}  # type -> drawn top height (metres)
 var _reveals: Dictionary = {}  # incomplete building id -> reveal height last sent to its instance
 var _was_visible: Dictionary = {}  # unit id -> shown on the previous sync (corpses only for seen deaths)
+var _base_pos: Dictionary = {}  # unit node -> un-animated interpolated position
 var _time := 0.0
 var _last_now := -1.0
 var _corpses: CorpseView
@@ -97,6 +98,7 @@ func sync(world: World, alpha: float, now: float = 0.0) -> void:
 			if _was_visible.get(id, false):
 				_spawn_corpse(nodes[id])
 			_was_visible.erase(id)
+			_base_pos.erase(nodes[id])
 			nodes[id].queue_free()
 			nodes.erase(id)
 			rings.erase(id)
@@ -109,7 +111,7 @@ func sync(world: World, alpha: float, now: float = 0.0) -> void:
 func _spawn_corpse(mi: MeshInstance3D) -> void:
 	if mi.get_meta("kind", "") != "unit":
 		return
-	var base := Transform3D(Basis.from_euler(Vector3(0.0, mi.rotation.y, 0.0)), mi.position)
+	var base := Transform3D(Basis.from_euler(Vector3(0.0, mi.rotation.y, 0.0)).scaled(mi.scale), _base_pos.get(mi, mi.position))
 	_corpses.spawn(mi.mesh, _corpse_material(mi.material_override), base)
 
 
@@ -207,6 +209,7 @@ func _update(mi: MeshInstance3D, e: Entity, alpha: float, world: World) -> void:
 			var pose := UnitAnimator.pose(_anim_state(e, world), _time)
 			mi.rotation.x = pose.tilt
 			var fwd := Vector3(-sin(mi.rotation.y), 0.0, -cos(mi.rotation.y))
+			_base_pos[mi] = w
 			w += pose.offset + fwd * pose.lunge
 		"building":
 			_update_building(mi, e)
@@ -218,15 +221,13 @@ func _update(mi: MeshInstance3D, e: Entity, alpha: float, world: World) -> void:
 	mi.position = w
 
 
-## Incomplete: the full-size model with the team's reveal material, cut at
-## reveal_height (a per-instance shader parameter, so one material per team),
-## inside the site frame. Complete: the solid material, frame hidden.
 func _anim_state(e: Entity, world: World) -> Dictionary:
 	var def := Defs.unit_def(e.type)
 	var max_cd: int = maxi(def.get("cooldown", 1), 1)
 	return {
 		"moving": UnitAnimator.is_moving(e.prev_pos, e.pos),
 		"speed": float(def.get("speed", 54)) * float(World.TICK_RATE) / 1000.0,
+		"ranged": def.get("range", 0) > 2000,
 		"attacking": e.cooldown > 0 and world.entities.has(e.target_id),
 		"attack_phase": 1.0 - float(e.cooldown) / float(max_cd),
 		"gathering": e.gather_state == "harvesting",
@@ -234,6 +235,9 @@ func _anim_state(e: Entity, world: World) -> Dictionary:
 	}
 
 
+## Incomplete: the full-size model with the team's reveal material, cut at
+## reveal_height (a per-instance shader parameter, so one material per team),
+## inside the site frame. Complete: the solid material, frame hidden.
 func _update_building(mi: MeshInstance3D, e: Entity) -> void:
 	var site: MeshInstance3D = sites.get(e.id, null)
 	var mat := _team_material(e.owner, not e.complete)

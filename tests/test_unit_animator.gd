@@ -75,3 +75,13 @@ func test_corpse_cap() -> void:
 		cv.spawn(mesh, null, Transform3D.IDENTITY)
 	assert_eq(cv.get_child_count(), 60)
 	cv.free()
+
+
+func test_ranged_recoil_and_ease() -> void:
+	var s := {"moving": false, "speed": 0.0, "attacking": true, "attack_phase": 0.05, "gathering": false, "seed": 1, "ranged": true}
+	var l: float = UnitAnimator.pose(s, 0.0).lunge
+	assert_true(l < 0.0 and l >= -0.05)
+	s["ranged"] = false
+	var f0: float = UnitAnimator.pose(s, 0.0).lunge
+	s["attack_phase"] = 0.1
+	assert_true(UnitAnimator.pose(s, 0.0).lunge > f0)  # eased in, peak at 0.1
