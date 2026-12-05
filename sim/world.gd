@@ -191,7 +191,12 @@ func spawn_building(owner: int, type: String, top_left: Vector2i, complete: bool
 
 ## Owned, complete building that accepts res.
 func is_dropoff_for(b: Entity, res: String) -> bool:
-	return b.kind == "building" and b.complete and Defs.stat(Defs.building_def(b.type), "dropoff", []).has(res)
+	if b.kind != "building" or not b.complete:
+		return false
+	var def := Defs.building_def(b.type)
+	if bool(def.get("enclave", false)) and b.owner < 0:
+		return false
+	return Defs.stat(def, "dropoff", []).has(res)
 
 
 ## Resource node, or a complete farm owned by the unit's owner.
@@ -294,7 +299,8 @@ func _check_victory() -> void:
 	has_building.resize(stock.size())
 	for id in _ids:
 		var e: Entity = entities[id]
-		if e.kind == "building" and e.owner >= 0 and e.owner < has_building.size():
+		if e.kind == "building" and e.owner >= 0 and e.owner < has_building.size() \
+				and not bool(Defs.building_def(e.type).get("enclave", false)):
 			has_building[e.owner] = true
 	var alive := 0
 	var last := -1
@@ -496,6 +502,8 @@ func _cmd_attack(player: int, cmd: Dictionary, units: Array) -> void:
 
 ## Applies already-armor-reduced damage; removes the target at hp <= 0.
 func damage(target: Entity, amount: int, attacker_id: int) -> void:
+	if target.kind == "building" and bool(Defs.building_def(target.type).get("invulnerable", false)):
+		return
 	target.hp -= amount
 	target.last_attacker = attacker_id
 	if target.hp <= 0:

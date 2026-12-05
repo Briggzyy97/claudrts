@@ -3,7 +3,7 @@ extends TestCase
 
 func test_match_setup_contents() -> void:
 	var w := MatchSetup.create(1)
-	var units := w.entities.values().filter(func(e): return e.kind == "unit")
+	var units := w.entities.values().filter(func(e): return e.kind == "unit" and e.owner >= 0)
 	var hubs := w.entities.values().filter(func(e): return e.type == "hub")
 	assert_eq(units.size(), 6)
 	assert_eq(hubs.size(), 2)

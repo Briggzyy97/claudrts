@@ -28,6 +28,8 @@ const UNITS := {
 }
 const GUARD_RADIUS := 7  # guards engage player units within 7 tiles of the enclave centre
 const GUARD_LEASH := 9  # guards never chase beyond 9 tiles from the centre; then walk home
+const GUARD_MAX := 5
+const ENCLAVE_TYPES := ["rail_clan", "signal_keepers", "dam_wardens", "bone_riders", "foundry_children"]
 const BUILDINGS := {
 	"hub": {"hp": 2000, "size": 3, "armor": 1, "cost": {"scrap": 300, "fuel": 100}, "build_ticks": 1200, "pop": 5,
 			"dropoff": ["food", "scrap", "fuel", "tech"], "trains": ["scavenger"], "sight": 8,
@@ -43,10 +45,27 @@ const BUILDINGS := {
 	"workshop": {"hp": 800, "size": 2, "armor": 0, "cost": {"scrap": 150}, "build_ticks": 600, "sight": 4,
 			"researches": ["honed_edges", "scrap_plating", "heavy_plating", "tension_strings", "fortified_walls",
 					"signal_lenses"]},
+	"rail_clan": {"hp": 3000, "size": 3, "armor": 0, "cost": {}, "build_ticks": 1, "sight": 6,
+			"dropoff": ["food", "scrap", "fuel", "tech"], "invulnerable": true, "enclave": true,
+			"researches": ["trait_rail_clan"]},
+	"signal_keepers": {"hp": 3000, "size": 3, "armor": 0, "cost": {}, "build_ticks": 1, "sight": 6,
+			"dropoff": ["food", "scrap", "fuel", "tech"], "invulnerable": true, "enclave": true,
+			"researches": ["trait_signal_keepers"]},
+	"dam_wardens": {"hp": 3000, "size": 3, "armor": 0, "cost": {}, "build_ticks": 1, "sight": 6,
+			"dropoff": ["food", "scrap", "fuel", "tech"], "invulnerable": true, "enclave": true,
+			"researches": ["trait_dam_wardens"]},
+	"bone_riders": {"hp": 3000, "size": 3, "armor": 0, "cost": {}, "build_ticks": 1, "sight": 6,
+			"dropoff": ["food", "scrap", "fuel", "tech"], "invulnerable": true, "enclave": true,
+			"researches": ["trait_bone_riders"], "trains": ["bone_rider"], "trains_require": "trait_bone_riders"},
+	"foundry_children": {"hp": 3000, "size": 3, "armor": 0, "cost": {}, "build_ticks": 1, "sight": 6,
+			"dropoff": ["food", "scrap", "fuel", "tech"], "invulnerable": true, "enclave": true,
+			"researches": ["trait_foundry_children"], "trains": ["war_rig"], "trains_require": "trait_foundry_children"},
 }
 const UNIT_TAGS := {"scavenger": ["worker"], "militia": ["military", "infantry"], "crossbow": ["military", "ranged"],
 		"warden": ["guard", "military", "infantry"], "sentinel": ["guard", "military", "ranged"]}
-const BUILDING_TAGS := {"wall": ["defense"], "watchtower": ["defense"]}
+const BUILDING_TAGS := {"wall": ["defense"], "watchtower": ["defense"], "rail_clan": ["enclave"],
+		"signal_keepers": ["enclave"], "dam_wardens": ["enclave"], "bone_riders": ["enclave"],
+		"foundry_children": ["enclave"]}
 # effect: {"scope": "unit"|"building", "match": <type or tag>, "stat": <key>, "add": int (default 0), "pct": int (default 0)}
 const RESEARCH := {
 	"salvage_tools": {"name": "Salvage Tools", "cost": {"food": 100, "scrap": 50}, "ticks": 600, "requires": [],

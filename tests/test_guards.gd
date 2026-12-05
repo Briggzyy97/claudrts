@@ -18,7 +18,7 @@ func _run(w: World, n: int) -> void:
 
 func test_player_can_attack_guard_and_guard_fights_back() -> void:
 	var w := _w()
-	var home := w.spawn_building(-1, "wall", Vector2i(30, 30))  # stand-in home until Task 2
+	var home := w.spawn_building(-1, "rail_clan", Vector2i(29, 29))
 	var g := _guard(w, "warden", Vector2i(31, 32), home)
 	var m := w.spawn_unit(0, "militia", Vector2i(32, 32))
 	w.step([Commands.attack(0, [m.id], g.id)])
@@ -29,7 +29,7 @@ func test_player_can_attack_guard_and_guard_fights_back() -> void:
 
 func test_guards_ignore_units_outside_radius_and_never_fight_guards() -> void:
 	var w := _w()
-	var home := w.spawn_building(-1, "wall", Vector2i(30, 30))
+	var home := w.spawn_building(-1, "rail_clan", Vector2i(29, 29))
 	var g := _guard(w, "warden", Vector2i(31, 32), home)
 	var g2 := _guard(w, "warden", Vector2i(32, 32), home)
 	var far := w.spawn_unit(0, "scavenger", Vector2i(30, 41))
@@ -41,7 +41,7 @@ func test_guards_ignore_units_outside_radius_and_never_fight_guards() -> void:
 
 func test_guard_leash_returns_home() -> void:
 	var w := _w()
-	var home := w.spawn_building(-1, "wall", Vector2i(30, 30))
+	var home := w.spawn_building(-1, "rail_clan", Vector2i(29, 29))
 	var g := _guard(w, "warden", Vector2i(31, 32), home)
 	var bait := w.spawn_unit(0, "scavenger", Vector2i(34, 32))
 	_run(w, 10)
@@ -63,7 +63,7 @@ func test_guards_not_attackable_by_guards_and_resources_never_targets() -> void:
 
 func test_guard_does_not_retaliate_outside_radius_and_never_targets_buildings() -> void:
 	var w := _w()
-	var home := w.spawn_building(-1, "wall", Vector2i(30, 30))
+	var home := w.spawn_building(-1, "rail_clan", Vector2i(29, 29))
 	var g := _guard(w, "warden", Vector2i(31, 32), home)
 	var b := w.spawn_building(0, "shelter", Vector2i(33, 31))
 	_run(w, 20)
