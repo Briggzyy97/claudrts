@@ -100,3 +100,96 @@ func test_top_height_uses_voxel_model() -> void:
 	e.kind = "unit"
 	assert_true(absf(ev.top_height(e) - VoxelModels.height("militia")) < 1e-6)
 	ev.free()
+
+
+const PLAYER_BUILDINGS := ["hub", "shelter", "farm", "scrapyard", "fuel_depot", "barracks", "watchtower",
+		"wall", "workshop"]
+const PROPS := ["grass_tuft", "flowers", "pebbles", "debris", "reeds", "ruin_wall_a", "ruin_wall_b",
+		"ruin_slab", "ruin_pillar"]
+
+
+func test_all_buildings_have_models() -> void:
+	for k in Defs.BUILDINGS.keys() + ["site"]:
+		assert_true(VoxelModels.has_model(k), "model for %s" % k)
+		assert_true(BuildingModels.build(k) != null, "grid for %s" % k)
+		assert_true(VoxelModels.mesh(k) != null, "mesh for %s" % k)
+
+
+func test_all_resources_have_models() -> void:
+	for k in Defs.RESOURCE_NODES.keys() + PROPS:
+		assert_true(VoxelModels.has_model(k), "model for %s" % k)
+		var g := NatureModels.build(k)
+		assert_true(g != null, "grid for %s" % k)
+		if g != null:
+			assert_true(g.size.x <= 16 and g.size.z <= 16, "%s fits one tile (%s)" % [k, g.size])
+			assert_true(g.count() > 0, "%s has voxels" % k)
+
+
+func test_buildings_fit_footprint() -> void:
+	var tower := VoxelModels.height("watchtower")
+	for k in Defs.BUILDINGS:
+		var g := VoxelModels.grid(k)
+		var lim: int = Defs.BUILDINGS[k]["size"] * 16
+		assert_true(g.size.x <= lim and g.size.z <= lim, "%s grid %s within %d" % [k, g.size, lim])
+		var h := VoxelModels.height(k)
+		assert_true(h > 0.2 and h <= 4.5, "%s height %f" % [k, h])
+		if k in PLAYER_BUILDINGS and k != "watchtower":
+			assert_true(h < tower, "%s (%f) lower than the watchtower (%f)" % [k, h, tower])
+
+
+func test_player_buildings_team_coloured() -> void:
+	for k in PLAYER_BUILDINGS:
+		var r := VoxelMesher.team_face_ratio(VoxelModels.grid(k))
+		var need := 0.10 if k in ["wall", "farm"] else 0.25
+		assert_true(r >= need, "%s team ratio %f" % [k, r])
+	for k in Defs.ENCLAVE_TYPES:
+		var r := VoxelMesher.team_face_ratio(VoxelModels.grid(k))
+		assert_true(r >= 0.15, "%s team ratio %f" % [k, r])
+
+
+func test_reveal_height_progress() -> void:
+	var ev := EntityView.new()
+	var e := Entity.new()
+	e.type = "barracks"
+	e.kind = "building"
+	e.footprint = 3
+	e.complete = false
+	var bt: int = Defs.building_def("barracks")["build_ticks"]
+	e.progress = bt / 2
+	var full := VoxelModels.height("barracks")
+	assert_true(absf(ev.reveal_height(e) - EntityView.scaffold_scale(e) * full) < 1e-5, "half built")
+	assert_true(absf(ev.reveal_height(e) - 0.5 * full) < 0.01, "about half the model")
+	e.progress = 0
+	assert_true(absf(ev.reveal_height(e) - EntityView.SCAFFOLD_MIN_SCALE * full) < 1e-5, "just placed")
+	e.complete = true
+	assert_true(ev.reveal_height(e) >= 100.0, "complete shows everything")
+	ev.free()
+
+
+## Incomplete buildings keep their full-size mesh (no y-scaling) and use the
+## shared per-team reveal material with a per-instance reveal height.
+func test_incomplete_building_uses_reveal_material() -> void:
+	var ev := EntityView.new()
+	var e := Entity.new()
+	e.id = 7
+	e.type = "barracks"
+	e.kind = "building"
+	e.owner = 0
+	e.footprint = 3
+	e.complete = false
+	e.progress = Defs.building_def("barracks")["build_ticks"] / 2
+	var mi := ev._create(e)
+	ev._update_building(mi, e)
+	assert_eq(mi.scale, Vector3.ONE)
+	var mat := mi.material_override as ShaderMaterial
+	assert_true(mat.shader.resource_path.ends_with("fogged_reveal.gdshader"), mat.shader.resource_path)
+	var rh: float = mi.get_instance_shader_parameter("reveal_height")
+	assert_true(absf(rh - ev.reveal_height(e)) < 1e-5, "instance reveal height %f" % rh)
+	assert_true(ev.sites[7].visible)
+	assert_eq(ev.sites[7].scale, Vector3(3, 1, 3))
+	e.complete = true
+	ev._update_building(mi, e)
+	assert_false(ev.sites[7].visible)
+	assert_false((mi.material_override as ShaderMaterial).shader.resource_path.ends_with("fogged_reveal.gdshader"))
+	mi.free()
+	ev.free()

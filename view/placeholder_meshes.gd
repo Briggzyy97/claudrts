@@ -344,16 +344,3 @@ static func build(type: String) -> Mesh:
 			return null
 	return m.commit()
 
-
-## Construction-site frame: corner posts and low rails around a unit footprint
-## (scaled by the building size), shown while a building is incomplete.
-static func site_frame() -> Mesh:
-	var m := PlaceholderMeshes.new()
-	var h := 0.48
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			m.box(Vector3(h * sx, 0.3, h * sz), Vector3(0.05, 0.6, 0.05), team())
-	for s in [-1.0, 1.0]:
-		m.box(Vector3(0, 0.04, h * s), Vector3(1.0, 0.06, 0.04), team(0.8))
-		m.box(Vector3(h * s, 0.04, 0), Vector3(0.04, 0.06, 1.0), team(0.8))
-	return m.commit()

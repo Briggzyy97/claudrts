@@ -16,8 +16,25 @@ uniform float emission_energy = 0.0;
 uniform float scaffold_alpha : hint_range(0.0, 1.0) = 0.5;
 uniform float scaffold_lighten : hint_range(0.0, 1.0) = 0.45;
 #endif
+#ifdef FOG_REVEAL
+// Construction reveal: everything above reveal_height (model-space metres, set
+// per instance) is cut away; a thin band below the cut and the exposed inside
+// (back faces) show a light team tint, so the model reads as a solid being built.
+instance uniform float reveal_height = 1000.0;
+uniform float reveal_band = 0.0625;
+uniform float reveal_lighten : hint_range(0.0, 1.0) = 0.45;
+varying float v_model_y;
+#endif
 
 void vertex() {
+#ifdef FOG_REVEAL
+	v_model_y = VERTEX.y;
+	// Lift the base 1 cm so the bottom faces (seen from inside the cut) don't
+	// z-fight with the ground.
+	if (VERTEX.y < 0.001) {
+		VERTEX.y += 0.01;
+	}
+#endif
 	if (use_vertex_color && !OUTPUT_IS_SRGB) {
 		COLOR.rgb = mix(pow((COLOR.rgb + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), COLOR.rgb * (1.0 / 12.92), lessThan(COLOR.rgb, vec3(0.04045)));
 	}
@@ -37,6 +54,18 @@ void fragment() {
 	// parts' own shading so the silhouette still reads.
 	float shade = 0.8 + 0.2 * dot(base, vec3(0.299, 0.587, 0.114));
 	base = mix(team_color.rgb, vec3(1.0), scaffold_lighten) * shade;
+#endif
+#ifdef FOG_REVEAL
+	if (v_model_y > reveal_height) {
+		discard;
+	}
+	vec3 tint = mix(team_color.rgb, vec3(1.0), reveal_lighten);
+	if (!FRONT_FACING) {
+		base = tint * 0.85;
+		NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	} else if (v_model_y > reveal_height - reveal_band) {
+		base = tint;
+	}
 #endif
 	vec3 wp = fog_world_pos(INV_VIEW_MATRIX, VERTEX);
 	float f = fog_at(wp.xz);

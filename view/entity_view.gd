@@ -10,6 +10,7 @@ const NEUTRAL_COLOR := Color("#d2a94e")  # neutral stone/gold: enclaves and thei
 const RESOURCE_MIN_SCALE := 0.35
 const SCAFFOLD_MIN_SCALE := 0.15
 const UNIT_BAR_TOP := 1.0
+const REVEAL_ALL := 1000.0  # reveal height that shows the whole model
 
 var player := 0
 var nodes: Dictionary = {}  # entity id -> MeshInstance3D
@@ -29,7 +30,7 @@ static func to_world(milli: Vector2) -> Vector3:
 	return Vector3(milli.x / 1000.0, 0.0, milli.y / 1000.0)
 
 
-## Height above the ground of the entity's drawn top (scaffolds scale with progress).
+## Height above the ground of the entity's drawn top (incomplete buildings: the reveal line).
 ## Voxel model heights are computed once per type and cached on this view.
 func top_height(e: Entity) -> float:
 	if not _heights.has(e.type):
@@ -39,6 +40,14 @@ func top_height(e: Entity) -> float:
 	if e.kind == "building" and not e.complete:
 		h *= scaffold_scale(e)
 	return h
+
+
+## Model-space height (metres) above which an incomplete building is cut away by
+## the reveal material; complete buildings (and anything else) show everything.
+func reveal_height(e: Entity) -> float:
+	if e.kind != "building" or e.complete:
+		return REVEAL_ALL
+	return top_height(e)
 
 
 static func scaffold_scale(e: Entity) -> float:
@@ -127,6 +136,7 @@ func _create(e: Entity) -> MeshInstance3D:
 			site.mesh = _mesh("site")
 			site.material_override = _team_material(e.owner, false)
 			site.visible = not e.complete
+			site.scale = Vector3(footprints[e.id], 1.0, footprints[e.id])
 			mi.add_child(site)
 			sites[e.id] = site
 		_:
@@ -154,27 +164,18 @@ func _update(mi: MeshInstance3D, e: Entity, alpha: float, world: World) -> void:
 	mi.position = w
 
 
-## Incomplete: translucent lighter scaffold, height scaled by progress, plus a site
-## frame (counter-scaled so it keeps its size). Complete: the solid mesh.
+## Incomplete: the full-size model with the team's reveal material, cut at
+## reveal_height (a per-instance shader parameter, so one material per team),
+## inside the site frame. Complete: the solid material, frame hidden.
 func _update_building(mi: MeshInstance3D, e: Entity) -> void:
 	var site: MeshInstance3D = sites.get(e.id, null)
-	var fp := float(maxi(e.footprint, 1))
-	if e.complete:
-		var solid := _team_material(e.owner, false)
-		if mi.material_override != solid:
-			mi.scale = Vector3.ONE
-			mi.material_override = solid
-			if site != null:
-				site.visible = false
-		return
-	var s := scaffold_scale(e)
-	mi.scale = Vector3(1.0, s, 1.0)
-	var scaffold := _team_material(e.owner, true)
-	if mi.material_override != scaffold:
-		mi.material_override = scaffold
+	var mat := _team_material(e.owner, not e.complete)
+	if mi.material_override != mat:
+		mi.material_override = mat
+	if not e.complete:
+		mi.set_instance_shader_parameter("reveal_height", reveal_height(e))
 	if site != null:
-		site.visible = true
-		site.scale = Vector3(fp, 1.0 / s, fp)
+		site.visible = not e.complete
 
 
 func _mesh(key: String) -> Mesh:
@@ -191,8 +192,6 @@ func _mesh(key: String) -> Mesh:
 			var st := SurfaceTool.new()  # flatten so it lies on the ground
 			st.append_from(t, 0, Transform3D(Basis.from_scale(Vector3(1, 0.15, 1)), Vector3.ZERO))
 			m = st.commit()
-		"site":
-			m = PlaceholderMeshes.site_frame()
 		_:
 			m = VoxelModels.mesh(key)
 			if m == null:
@@ -205,8 +204,9 @@ func _mesh(key: String) -> Mesh:
 	return m
 
 
-func _team_material(owner: int, scaffold: bool) -> Material:
-	var key := "team_%d_%s" % [owner, "scaffold" if scaffold else "solid"]
+## Shared per team: the solid material, or (reveal) the construction-reveal one.
+func _team_material(owner: int, reveal: bool) -> Material:
+	var key := "team_%d_%s" % [owner, "reveal" if reveal else "solid"]
 	if _materials.has(key):
 		return _materials[key]
 	var col: Color = TEAM_COLORS[owner] if owner >= 0 and owner < TEAM_COLORS.size() else NEUTRAL_COLOR
@@ -215,10 +215,7 @@ func _team_material(owner: int, scaffold: bool) -> Material:
 		"use_team_mask": true,
 		"team_color": col,
 		"roughness": 0.6,
-	}, scaffold)
-	if scaffold:
-		mat.set_shader_parameter("scaffold_alpha", 0.6)
-		mat.set_shader_parameter("scaffold_lighten", 0.3)
+	}, false, reveal)
 	_materials[key] = mat
 	return mat
 

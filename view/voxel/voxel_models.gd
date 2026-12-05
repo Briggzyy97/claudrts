@@ -2,17 +2,21 @@ class_name VoxelModels
 extends RefCounted
 ## Registry of code-authored voxel models by entity type. Builds fresh grids and
 ## meshes on every call (no caching here; EntityView caches meshes and heights).
-## Later model sets add a `match` arm in grid() and their TYPES in has_model().
+## A new model set adds its branch in grid() and its TYPES in has_model().
 
 
 static func grid(type: String) -> VoxelGrid:
 	if UnitModels.TYPES.has(type):
 		return UnitModels.build(type)
+	if BuildingModels.TYPES.has(type):
+		return BuildingModels.build(type)
+	if NatureModels.TYPES.has(type):
+		return NatureModels.build(type)
 	return null
 
 
 static func has_model(type: String) -> bool:
-	return UnitModels.TYPES.has(type)
+	return UnitModels.TYPES.has(type) or BuildingModels.TYPES.has(type) or NatureModels.TYPES.has(type)
 
 
 ## Fresh mesh for the type, or null when there is no voxel model.

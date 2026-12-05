@@ -26,6 +26,11 @@ const SKIN := Color("#d2a07a", 0.0)
 const STONE := Color("#a39d90", 0.0)
 const GOLD := Color("#d4a93c", 0.0)
 const WATER := Color("#3f86b8", 0.0)
+const FOAM := Color("#cfe6ee", 0.0)
+const TECH := Color("#2fd8e0", 0.0)
+const PETAL_RED := Color("#c8483c", 0.0)
+const PETAL_VIOLET := Color("#8a6ac8", 0.0)
+const BRICK := Color("#7a3b2a", 0.0)
 
 
 ## Team-tinted part: rgb is a brightness shade, alpha 1 marks it as a team part.

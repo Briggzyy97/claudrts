@@ -27,20 +27,19 @@ static func _ao_code(g: VoxelGrid, p: Vector3i, d: int, s: int) -> int:
 	var eu := _dir_vec((d + 1) % 3, 1)
 	var ev := _dir_vec((d + 2) % 3, 1)
 	var n := p + _dir_vec(d, s)
-	var code := 0
-	var signs := [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
-	for k in 4:
-		var a: int = signs[k].x
-		var b: int = signs[k].y
-		var s1 := _solid(g, n + eu * a)
-		var s2 := _solid(g, n + ev * b)
-		var ao := 0
-		if s1 == 1 and s2 == 1:
-			ao = 0
-		else:
-			ao = 3 - (s1 + s2 + _solid(g, n + eu * a + ev * b))
-		code |= ao << (2 * k)
-	return code
+	var um := _solid(g, n - eu)
+	var up := _solid(g, n + eu)
+	var vm := _solid(g, n - ev)
+	var vp := _solid(g, n + ev)
+	return _corner_ao(um, vm, _solid(g, n - eu - ev)) \
+			| (_corner_ao(up, vm, _solid(g, n + eu - ev)) << 2) \
+			| (_corner_ao(up, vp, _solid(g, n + eu + ev)) << 4) \
+			| (_corner_ao(um, vp, _solid(g, n - eu + ev)) << 6)
+
+
+## AO level of one corner from its two side neighbours and the diagonal one.
+static func _corner_ao(s1: int, s2: int, diag: int) -> int:
+	return 0 if s1 + s2 == 2 else 3 - (s1 + s2 + diag)
 
 
 static func face_count(g: VoxelGrid) -> int:
@@ -59,6 +58,8 @@ static func face_count(g: VoxelGrid) -> int:
 
 
 ## Fraction of visible faces belonging to team parts (alpha > 0.5); 0 if none.
+## Downward faces of the bottom layer sit on the ground and are never seen, so
+## they are not counted.
 static func team_face_ratio(g: VoxelGrid) -> float:
 	var total := 0
 	var team := 0
@@ -71,6 +72,8 @@ static func team_face_ratio(g: VoxelGrid) -> float:
 					continue
 				for d in 3:
 					for s in [-1, 1]:
+						if d == 1 and s < 0 and y == 0:
+							continue
 						if g.get_v(p + _dir_vec(d, s)) == null:
 							total += 1
 							if (c as Color).a > 0.5:
@@ -84,13 +87,19 @@ static func mesh(g: VoxelGrid, voxel: float = VOXEL) -> ArrayMesh:
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
 	var sz := g.size
+	# Flat cell access (same module as VoxelGrid; its layout is z-major, then y, then x).
+	var cells: Array = g._cells
+	var stride := Vector3i(1, sz.x, sz.x * sz.y)
 	for d in 3:
 		var ud := (d + 1) % 3
 		var vd := (d + 2) % 3
 		var nu: int = sz[ud]
 		var nv: int = sz[vd]
+		var su: int = stride[ud]
+		var sv: int = stride[vd]
 		for s in [-1, 1]:
 			var dir_i := d * 2 + (0 if s > 0 else 1)
+			var nb_off: int = s * stride[d]
 			for layer in sz[d]:
 				# Build the mask for this slice.
 				var mcol: Array = []
@@ -98,14 +107,18 @@ static func mesh(g: VoxelGrid, voxel: float = VOXEL) -> ArrayMesh:
 				mcol.resize(nu * nv)
 				mao.resize(nu * nv)
 				var any := false
+				var nb_inside: bool = layer + s >= 0 and layer + s < sz[d]
+				var base_l: int = layer * stride[d]
 				for j in nv:
+					var row: int = base_l + j * sv
 					for i in nu:
-						var p := Vector3i.ZERO
-						p[d] = layer
-						p[ud] = i
-						p[vd] = j
-						var c: Variant = g.get_v(p)
-						if c != null and g.get_v(p + _dir_vec(d, s)) == null:
+						var ci: int = row + i * su
+						var c: Variant = cells[ci]
+						if c != null and (not nb_inside or cells[ci + nb_off] == null):
+							var p := Vector3i.ZERO
+							p[d] = layer
+							p[ud] = i
+							p[vd] = j
 							mcol[j * nu + i] = c
 							mao[j * nu + i] = _ao_code(g, p, d, s)
 							any = true

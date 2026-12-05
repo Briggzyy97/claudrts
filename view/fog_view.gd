@@ -6,6 +6,7 @@ extends Node
 
 const LIT_SHADER := preload("res://shaders/fogged_lit.gdshader")
 const SCAFFOLD_SHADER := preload("res://shaders/fogged_scaffold.gdshader")
+const REVEAL_SHADER := preload("res://shaders/fogged_reveal.gdshader")
 
 var world: World
 var player := 0
@@ -17,9 +18,11 @@ var _version := -1
 
 
 ## Fogged lit material (see shaders/fogged_lit.gdshaderinc for the parameters).
-static func lit_material(params: Dictionary, scaffold: bool = false) -> ShaderMaterial:
+## `reveal`: construction reveal variant; set the per-instance `reveal_height`
+## with GeometryInstance3D.set_instance_shader_parameter.
+static func lit_material(params: Dictionary, scaffold: bool = false, reveal: bool = false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = SCAFFOLD_SHADER if scaffold else LIT_SHADER
+	mat.shader = REVEAL_SHADER if reveal else (SCAFFOLD_SHADER if scaffold else LIT_SHADER)
 	for k in params:
 		mat.set_shader_parameter(k, params[k])
 	return mat
