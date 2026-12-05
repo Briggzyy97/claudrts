@@ -3,7 +3,7 @@ extends TestCase
 
 func test_match_setup_contents() -> void:
 	var w := MatchSetup.create(1)
-	var units := w.entities.values().filter(func(e): return e.kind == "unit")
+	var units := w.entities.values().filter(func(e): return e.kind == "unit" and e.owner >= 0)
 	var hubs := w.entities.values().filter(func(e): return e.type == "hub")
 	assert_eq(units.size(), 6)
 	assert_eq(hubs.size(), 2)
@@ -83,13 +83,14 @@ func test_group_ordered_into_pocket_ends_idle_beside_it() -> void:
 	for i in 12:
 		ids.append(w.spawn_unit(0, "scavenger", Vector2i(2 + i % 4, 2 + i / 4)).id)
 	w.step([Commands.move(0, ids, Vector2i(26, 26))])
-	for i in 800:
+	# 800 ticks became 1200 and radius 3 became 5: separation slows the jam outside the pocket (last unit idles ~tick 900).
+	for i in 1200:
 		w.step([])
 	for id in ids:
 		var u: Entity = w.get_entity(id)
 		assert_eq(u.order, "idle")
 		var t := Fx.to_tile(u.pos)
-		assert_true(maxi(absi(t.x - 26), absi(t.y - 26)) <= 3, "unit %d ended at %s" % [id, t])
+		assert_true(maxi(absi(t.x - 26), absi(t.y - 26)) <= 5, "unit %d ended at %s" % [id, t])
 
 
 ## Point-mirrored top-left tile of an entity (footprint-aware).

@@ -41,13 +41,14 @@ func pan(dir: Vector2, delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var dir := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+	# Arrow keys only: Q-W-E-R / A-S-D-F are command-card hotkeys.
+	if Input.is_physical_key_pressed(KEY_LEFT):
 		dir.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+	if Input.is_physical_key_pressed(KEY_RIGHT):
 		dir.x += 1.0
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+	if Input.is_physical_key_pressed(KEY_UP):
 		dir.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+	if Input.is_physical_key_pressed(KEY_DOWN):
 		dir.y += 1.0
 	if edge_pan_enabled and DisplayServer.window_is_focused():
 		var vp := get_viewport()

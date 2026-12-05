@@ -19,8 +19,8 @@ Tone: hopeful rebuilding, not grim survival. Survivors reclaiming a broken world
 
 **Goals (first playable version)**
 - A complete, winnable match: 1 human vs 1 AI, as a desktop game.
-- A modern look: stylized low-poly 3D with real-time lighting, shadows, fog
-  and post-processing.
+- A modern look: stylized voxel 3D (models built from small cubes) with
+  real-time lighting, shadows, fog and post-processing.
 - AoE-like feel: gather → build → age up → fight. Readable combat, responsive
   controls (box select, right-click orders, control groups, hotkeys, minimap).
 - The enclave mechanic working end to end: scout, fight guards, capture,
@@ -141,10 +141,16 @@ v1 enclave pool:
   shadows, SSAO, fog/volumetric haze, glow, color grading for a sun-bleached
   overgrown-ruins mood. Units drawn efficiently (MultiMesh or pooled
   instances). Clear team colors on every unit and building.
-- **Art (v1):** free, consistent low-poly packs (e.g. Kenney, Quaternius —
-  CC0) for ruins, vegetation, vehicles, characters; simple placeholder models
-  where no fit exists. Models are referenced via data so they can be swapped
-  for a commercial pack or commissioned art later.
+- **Art direction: voxel.** Units, buildings, ruins, props and vehicles are
+  voxel models authored in MagicaVoxel (free) and exported to `.glb`/`.obj`
+  for Godot. One consistent voxel scale (e.g. ~0.0625 m per voxel, 16 voxels
+  per tile) and a shared limited palette per material family (concrete, rust,
+  vegetation, team colour) keep everything coherent. Team colour comes from a
+  reserved palette slot recoloured per player. The world itself stays the
+  current tile/terrain tech — voxels are an art style, not destructible
+  terrain. v1 may start from free CC0 voxel packs and fill gaps with
+  self-made models; models are referenced via data so they can be swapped
+  later. *(User decision, 2026-12-02.)*
 - **UI:** resource bar, selection panel, command card with hotkeys, minimap,
   enclave status, era-up progress, victory/defeat screen.
 
@@ -162,7 +168,7 @@ v1 enclave pool:
 ## 8. Left to the builder
 
 - All balance numbers (costs, HP, damage, timings) — tune for the pacing targets above.
-- Exact choice of asset packs, lighting/post-processing tuning, UI layout
+- Exact choice of voxel packs / models, lighting/post-processing tuning, UI layout
   details, hotkey assignments.
 - Data format for units/buildings/enclaves (should be data-driven so new
   enclaves are easy to add).

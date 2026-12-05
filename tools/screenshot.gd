@@ -1,23 +1,30 @@
 extends SceneTree
 ## Renders scenes/game.tscn and saves the viewport as a PNG.
 ## Usage: godot --path . -s tools/screenshot.gd -- --out=<path.png> [--seed=N] [--demo-gather] [--demo-select]
+##        [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--demo-enclave] [--demo-minimap] [--demo-hud] [--cam-height=H]
 
 const WAIT_FRAMES := 30
 
 var _frames := 0
 var _out := "user://screenshot.png"
+var _cam_height := -1.0
 
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out = arg.substr("--out=".length())
+		elif arg.begins_with("--cam-height="):
+			_cam_height = float(arg.substr("--cam-height=".length()))
 	var scene: PackedScene = load("res://scenes/game.tscn")
 	var game := scene.instantiate()
 	root.add_child(game)
 	var cam := game.get_node_or_null("RtsCamera")
 	if cam != null:
 		cam.edge_pan_enabled = false  # the virtual mouse may sit on a screen edge
+		if _cam_height > 0.0:
+			cam.height = clampf(_cam_height, RtsCamera.MIN_HEIGHT, RtsCamera.MAX_HEIGHT)
+			cam.look_at_ground(cam.focus)
 
 
 func _process(_delta: float) -> bool:
