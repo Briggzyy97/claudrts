@@ -20,9 +20,10 @@ func test_builder_card_has_build_buttons_with_hotkeys() -> void:
 
 func test_hub_card_trains_scavenger_and_cancel_when_queued() -> void:
 	var w := _w()
-	assert_eq(CommandCard.buttons_for(w, 0, [1]).map(func(x): return x.action), ["train"])
+	# Plan 3: the hub also lists its researches after the train button.
+	assert_eq(CommandCard.buttons_for(w, 0, [1]).map(func(x): return x.action), ["train", "research", "research", "research"])
 	w.step([Commands.train(0, 1, "scavenger")])
-	assert_eq(CommandCard.buttons_for(w, 0, [1]).map(func(x): return x.hotkey), ["Q", "X"])
+	assert_eq(CommandCard.buttons_for(w, 0, [1]).map(func(x): return x.hotkey), ["Q", "W", "E", "R", "X"])
 
 
 func test_right_click_enemy_is_attack_and_unfinished_is_assist() -> void:
@@ -49,8 +50,8 @@ func test_control_groups_drop_dead() -> void:
 
 func test_build_button_order_and_hotkeys() -> void:
 	var b := CommandCard.buttons_for(_w(), 0, [2])
-	assert_eq(b.map(func(x): return x.type), ["shelter", "farm", "scrapyard", "fuel_depot", "barracks", "watchtower", "wall", "hub"])
-	assert_eq(b.map(func(x): return x.hotkey), ["Q", "W", "E", "R", "A", "S", "D", "F"])
+	assert_eq(b.map(func(x): return x.type), ["shelter", "farm", "scrapyard", "fuel_depot", "barracks", "watchtower", "wall", "hub", "workshop"])
+	assert_eq(b.map(func(x): return x.hotkey), ["Q", "W", "E", "R", "A", "S", "D", "F", "Z"])
 
 
 func test_card_empty_for_military_mixed_enemy_and_foundation() -> void:
@@ -70,8 +71,8 @@ func test_train_button_disabled_when_unaffordable_or_queue_full() -> void:
 		w.step([Commands.train(0, 1, "scavenger")])
 	var b := CommandCard.buttons_for(w, 0, [1])
 	assert_eq(b[0], {"action": "train", "type": "scavenger", "hotkey": "Q", "enabled": false})
-	assert_eq(b[1].action, "cancel")
-	assert_eq(b[1].enabled, true)
+	assert_eq(CommandCard.button_for_key(b, "X").action, "cancel")
+	assert_eq(CommandCard.button_for_key(b, "X").enabled, true)
 	var w2 := _w()
 	w2.stock[0]["food"] = 10
 	assert_eq(CommandCard.buttons_for(w2, 0, [1])[0].enabled, false)

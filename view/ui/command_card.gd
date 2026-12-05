@@ -2,17 +2,25 @@ class_name CommandCard
 extends RefCounted
 ## Command card: pure button logic (`buttons_for`) plus the `View` presenter.
 
-const BUILD_ORDER := ["shelter", "farm", "scrapyard", "fuel_depot", "barracks", "watchtower", "wall", "hub"]
-const BUILD_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F"]
-const TRAIN_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F"]
+const BUILD_ORDER := ["shelter", "farm", "scrapyard", "fuel_depot", "barracks", "watchtower", "wall", "hub", "workshop"]
+const BUILD_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F", "Z"]
+## Train buttons, then research buttons, take keys in this order (X is reserved for cancel).
+const TRAIN_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F", "Z", "C", "V"]
 const CANCEL_KEY := "X"
+## Effect text: plural nouns for effect `match` values (types or tags).
+const MATCH_NAMES := {
+	"worker": "workers", "military": "military units", "infantry": "infantry", "ranged": "ranged units",
+	"defense": "walls and towers", "farm": "farms", "watchtower": "watchtowers",
+}
+const STAT_NAMES := {"gather_ticks": "gather time", "carry": "carry capacity", "cooldown": "attack cooldown"}
 ## Grid slot layout: keyboard rows QWER / ASDF / ZXCV.
 const SLOT_KEYS := ["Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V"]
 
 
-## Buttons for the current selection: `{action, type, hotkey, enabled}` dicts.
-## Own units including a builder -> build buttons; own buildings of one type (at least
-## one complete) -> their trains (+ cancel when any is queued); anything else
+## Buttons for the current selection: `{action, type, hotkey, enabled}` dicts (research
+## buttons add `reason` when disabled). Own units including a builder -> build buttons;
+## own buildings of one type (at least one complete) -> their trains, then their
+## researches not yet done (+ cancel when any is queued); anything else
 ## (mixed, military, enemy) -> [].
 static func buttons_for(world: World, player: int, selection: Array) -> Array:
 	if selection.is_empty():
@@ -55,11 +63,88 @@ static func _train_buttons(world: World, player: int, type: String, selection: A
 		var t: String = trains[i]
 		var ok := room and Economy.can_afford(world, player, Defs.unit_def(t)["cost"])
 		out.append({"action": "train", "type": t, "hotkey": TRAIN_KEYS[i], "enabled": ok})
+	var k := trains.size()
+	for id: String in Defs.building_def(type).get("researches", []):
+		if k >= TRAIN_KEYS.size():
+			break
+		if world.has_research(player, id):
+			continue
+		var reason := research_block_reason(world, player, id, room)
+		var btn := {"action": "research", "type": id, "hotkey": TRAIN_KEYS[k], "enabled": reason == ""}
+		if reason != "":
+			btn["reason"] = reason
+		out.append(btn)
+		k += 1
 	var c := cancel_target(world, selection)
 	if c >= 0:
 		var q: Array = world.get_entity(c).queue
 		out.append({"action": "cancel", "type": q[q.size() - 1], "hotkey": CANCEL_KEY, "enabled": true})
 	return out
+
+
+## Why research `id` can't be queued now ("" = it can). `room`: some selected
+## building has queue space.
+static func research_block_reason(world: World, player: int, id: String, room: bool) -> String:
+	var def: Dictionary = Defs.RESEARCH[id]
+	if research_queued(world, player, id):
+		return "Researching"
+	for req: String in def["requires"]:
+		if not world.has_research(player, req):
+			return "Requires " + UiStyle.display_name(req)
+	if not room:
+		return "Queue full"
+	if not Economy.can_afford(world, player, def["cost"]):
+		return "Not enough resources"
+	return ""
+
+
+## Is `id` queued in any of the player's buildings?
+static func research_queued(world: World, player: int, id: String) -> bool:
+	for eid in world.sorted_ids():
+		var e := world.get_entity(eid)
+		if e.kind == "building" and e.owner == player and e.queue.has(id):
+			return true
+	return false
+
+
+## The sim command a train / research / cancel button issues for this selection
+## ({} for build buttons or when no building can take it).
+static func command_for(world: World, player: int, selection: Array, button: Dictionary) -> Dictionary:
+	match button.get("action", ""):
+		"train":
+			var t := train_target(world, selection)
+			if t >= 0:
+				return Commands.train(player, t, button.type)
+		"research":
+			var t := train_target(world, selection)
+			if t >= 0:
+				return Commands.research(player, t, button.type)
+		"cancel":
+			var c := cancel_target(world, selection)
+			if c >= 0:
+				return Commands.cancel(player, c)
+	return {}
+
+
+## Human-readable lines for a research's effects, e.g. "+1 armor for military units".
+static func effect_lines(id: String) -> Array:
+	var out: Array = []
+	for fx: Dictionary in Defs.RESEARCH.get(id, {}).get("effects", []):
+		var stat: String = fx["stat"]
+		var who: String = MATCH_NAMES.get(fx["match"], UiStyle.display_name(fx["match"]).to_lower() + "s")
+		var parts: Array = []
+		var add: int = fx.get("add", 0)
+		var pct: int = fx.get("pct", 0)
+		if add != 0:
+			parts.append(_signed(add / 1000 if stat == "range" and add % 1000 == 0 else add))
+		if pct != 0:
+			parts.append(_signed(pct) + "%")
+		out.append("%s %s for %s" % [" ".join(parts), STAT_NAMES.get(stat, stat), who])
+	return out
+
+
+static func _signed(n: int) -> String:
+	return ("+%d" % n) if n >= 0 else ("−%d" % -n)
 
 
 ## Where a train order goes: the complete building with the shortest queue that still
@@ -106,6 +191,8 @@ static func cost_of(button: Dictionary) -> Dictionary:
 			return Defs.building_def(button.type).get("cost", {})
 		"train":
 			return Defs.unit_def(button.type).get("cost", {})
+		"research":
+			return Defs.RESEARCH.get(button.type, {}).get("cost", {})
 	return {}
 
 
@@ -136,6 +223,14 @@ static func tooltip_of(button: Dictionary) -> String:
 			if not button.enabled:
 				lines.append("Not enough resources or queue full")
 			return "\n".join(lines)
+		"research":
+			var r: Dictionary = Defs.RESEARCH[button.type]
+			var lines := ["Research %s  [%s]" % [r["name"], hk], "Cost: " + UiStyle.cost_text(r["cost"])]
+			lines.append_array(effect_lines(button.type))
+			lines.append("%ds" % (int(r["ticks"]) / World.TICK_RATE))
+			if not button.enabled:
+				lines.append(button.get("reason", "Unavailable"))
+			return "\n".join(lines)
 		"cancel":
 			return "Cancel last %s  [%s]\nRefunds its full cost" % [UiStyle.display_name(button.type), hk]
 	return ""
@@ -143,7 +238,7 @@ static func tooltip_of(button: Dictionary) -> String:
 
 ## One slot of the card grid. Draws title, hotkey badge and cost itself.
 class Slot extends Button:
-	const SIZE := Vector2(118, 54)
+	const SIZE := Vector2(128, 54)
 	var data: Dictionary = {}
 	var stock: Dictionary = {}
 
@@ -175,6 +270,8 @@ class Slot extends Button:
 		sb.border_color = UiStyle.ACCENT if not disabled else Color(0.5, 0.5, 0.5, 0.35)
 		if data.action == "cancel":
 			sb.border_color = UiStyle.BAD if not disabled else sb.border_color
+		elif data.action == "research" and not disabled:
+			sb.border_color = UiStyle.RESEARCH
 		sb.set_border_width_all(2 if (not disabled and is_hovered()) else 1)
 		draw_style_box(sb, r)
 		var f := UiStyle.font()
@@ -183,17 +280,33 @@ class Slot extends Button:
 		var badge := Rect2(4, 4, 18, 18)
 		draw_rect(badge, Color(UiStyle.ACCENT, 0.9 * alpha))
 		draw_string(f, Vector2(badge.position.x, badge.position.y + 14), data.hotkey, HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 13, Color(0.08, 0.07, 0.05))
-		# Title.
+		# Title: 14 px, shrunk down to 11 px, or wrapped onto two 12 px lines when long.
 		var title := CommandCard.title_of(data)
-		draw_string(f, Vector2(26, 18), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 14, Color(UiStyle.TEXT, alpha))
+		var room := size.x - 30
+		var tcol := Color(UiStyle.TEXT, alpha)
+		var fs := 14
+		while fs > 11 and f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
+		var cut := title.rfind(" ")
+		if f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room and cut > 0:
+			draw_string(f, Vector2(26, 17), title.substr(0, cut), HORIZONTAL_ALIGNMENT_LEFT, room, 12, tcol)
+			draw_string(f, Vector2(8, 32), title.substr(cut + 1), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 12, tcol)
+		else:
+			draw_string(f, Vector2(26, 18), title, HORIZONTAL_ALIGNMENT_LEFT, room, fs, tcol)
 		# Cost / subtitle.
 		var cost := CommandCard.cost_of(data)
-		if data.action == "cancel":
+		var reason: String = data.get("reason", "")
+		if reason == "Researching" or reason.begins_with("Requires"):
+			var rcol := UiStyle.RESEARCH.lightened(0.3) if reason == "Researching" else UiStyle.TEXT_DIM
+			draw_string(f, Vector2(8, size.y - 8), reason, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 12, rcol)
+		elif data.action == "cancel":
 			draw_string(f, Vector2(8, size.y - 10), UiStyle.display_name(data.type), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 13, Color(UiStyle.TEXT_DIM, alpha))
 		elif not cost.is_empty():
-			UiStyle.draw_cost(self, Vector2(8, size.y - 10), cost, stock, 13)
+			UiStyle.draw_cost(self, Vector2(8, size.y - 8 if data.action == "research" else size.y - 10), cost, stock, 13)
 		if disabled:
 			draw_rect(r, Color(0.05, 0.05, 0.06, 0.35))
+			if reason == "Researching":  # thin teal stripe: in progress elsewhere
+				draw_rect(Rect2(0, size.y - 3, size.x, 3), Color(UiStyle.RESEARCH, 0.8))
 
 
 ## Presenter: a 4x3 grid of slots laid out by hotkey (QWER / ASDF / ZXCV).

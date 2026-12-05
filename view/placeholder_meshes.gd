@@ -17,7 +17,7 @@ const METAL := Color("#4a4d52")
 const HEIGHTS := {
 	"hub": 2.95, "shelter": 0.95, "farm": 0.45, "scrapyard": 1.1, "fuel_depot": 1.45,
 	"barracks": 2.05, "watchtower": 3.25, "wall": 0.85,
-	"workshop": 1.3, "scavenger": 1.0, "militia": 1.1, "crossbow": 1.0,
+	"workshop": 2.15, "scavenger": 1.0, "militia": 1.1, "crossbow": 1.0,
 }
 
 var _v := PackedVector3Array()
@@ -166,6 +166,20 @@ static func build(type: String) -> Mesh:
 				for sz in [-1.0, 1.0]:
 					m.box(Vector3(0.38 * sx, 2.83, 0.38 * sz), Vector3(0.08, 0.44, 0.08), plain(WOOD))
 			m.box(Vector3(0, 3.1, 0), Vector3(0.98, 0.12, 0.98), team(0.75))
+		"workshop":
+			m.box(Vector3(0, 0.05, 0), Vector3(1.9, 0.1, 1.9), plain(CONCRETE))
+			m.box(Vector3(-0.18, 0.5, 0.05), Vector3(1.3, 0.8, 1.5), team(0.95))  # main hall
+			for i in 3:  # sawtooth roof
+				var tooth := PrismMesh.new()
+				tooth.left_to_right = 0.0
+				tooth.size = Vector3(0.5, 0.3, 1.6)
+				m.prim(tooth, _at(Vector3(-0.66 + 0.48 * i, 1.05, 0.05)), plain(DARK))
+			m.box(Vector3(0.68, 0.33, 0.25), Vector3(0.42, 0.46, 1.0), team(0.7))  # annex
+			m.box(Vector3(0.68, 0.58, 0.25), Vector3(0.48, 0.06, 1.06), plain(DARK))
+			m.box(Vector3(-0.18, 0.36, 0.81), Vector3(0.62, 0.56, 0.04), plain(DARK))  # bay door
+			m.prim(_cylinder(0.15, 1.6), _at(Vector3(0.62, 1.3, -0.55)), plain(METAL))  # chimney
+			m.prim(_cylinder(0.19, 0.12), _at(Vector3(0.62, 2.1, -0.55)), team(0.6))
+			m.box(Vector3(0.62, 0.3, -0.55), Vector3(0.4, 0.5, 0.4), plain(RUST))  # furnace
 		"wall":
 			m.box(Vector3(0, 0.38, 0), Vector3(0.96, 0.76, 0.96), plain(CONCRETE))
 			m.box(Vector3(0, 0.8, 0), Vector3(0.98, 0.1, 0.98), team())

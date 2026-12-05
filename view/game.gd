@@ -30,6 +30,7 @@ func _ready() -> void:
 	var demo_ui := ""
 	var demo_build := false
 	var demo_battle := false
+	var demo_research := false
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -46,6 +47,8 @@ func _ready() -> void:
 			demo_build = true
 		elif arg == "--demo-battle":
 			demo_battle = true
+		elif arg == "--demo-research":
+			demo_research = true
 		elif arg.begins_with("--raid="):
 			var secs := arg.substr("--raid=".length())
 			if secs.is_valid_int() and int(secs) > 0:
@@ -78,8 +81,10 @@ func _ready() -> void:
 		_demo_build()
 	if demo_battle and screenshot_mode:
 		_demo_battle()
+	if demo_research and screenshot_mode:
+		_demo_research()
 	_sync_view()
-	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode):
+	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode) or (demo_research and screenshot_mode):
 		entity_view.set_selected(selection.selected)
 
 
@@ -259,6 +264,27 @@ func _demo_battle() -> void:
 	camera.look_at_ground(Vector3(world.map.size * 0.5, 0.0, world.map.size * 0.5))
 	for i in 15 * World.TICK_RATE:
 		driver.advance(driver.tick_length())
+
+
+## Screenshot-only: a complete Workshop beside player 0's hub, Scrap Plating already
+## researched, Honed Edges ~40% through, and the Workshop selected.
+func _demo_research() -> void:
+	driver.advance(driver.tick_length())  # first step reveals the start area
+	var hub := _find_hub(local_player)
+	if hub == null:
+		return
+	var ws := _demo_building(local_player, "workshop", hub.tile + Vector2i(5, 0))
+	if ws == null:
+		return
+	world.researched[local_player]["scrap_plating"] = true
+	world.stock[local_player]["scrap"] += 300  # demo top-up
+	world.stock[local_player]["fuel"] += 150
+	driver.queue(Commands.research(local_player, ws.id, "honed_edges"))
+	driver.queue(Commands.research(local_player, ws.id, "tension_strings"))
+	for i in 220:
+		driver.advance(driver.tick_length())
+	selection._set_selection([ws.id])
+	camera.look_at_ground(Vector3(ws.tile.x + 1.0, 0.0, ws.tile.y + 2.0))
 
 
 func _find_hub(player: int) -> Entity:

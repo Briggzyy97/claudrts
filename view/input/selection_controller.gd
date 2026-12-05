@@ -138,14 +138,10 @@ func activate(b: Dictionary) -> void:
 			if placement != null:
 				_cursor_pinned = false
 				placement.begin(b.type)
-		"train":
-			var t := CommandCard.train_target(game.world, selected)
-			if t >= 0:
-				game.driver.queue(Commands.train(p, t, b.type))
-		"cancel":
-			var c := CommandCard.cancel_target(game.world, selected)
-			if c >= 0:
-				game.driver.queue(Commands.cancel(p, c))
+		"train", "research", "cancel":
+			var cmd := CommandCard.command_for(game.world, p, selected, b)
+			if not cmd.is_empty():
+				game.driver.queue(cmd)
 
 
 func _draw() -> void:

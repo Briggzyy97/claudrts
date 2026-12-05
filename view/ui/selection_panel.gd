@@ -94,21 +94,36 @@ func _build_single(_world: World, _player: int, e: Entity) -> void:
 		_progress = pb[0]
 		_progress_text = pb[1]
 		col.add_child(_progress)
-	if e.kind == "building" and e.complete and not Defs.building_def(e.type).get("trains", []).is_empty():
+	if e.kind == "building" and e.complete and _has_queue(e.type):
 		row.add_child(_queue_column(e))
+
+
+static func _has_queue(type: String) -> bool:
+	var d := Defs.building_def(type)
+	return not d.get("trains", []).is_empty() or not d.get("researches", []).is_empty()
+
+
+## Ticks the queue head takes (unit train_ticks or research ticks).
+static func _head_ticks(item: String) -> int:
+	if Defs.RESEARCH.has(item):
+		return maxi(int(Defs.RESEARCH[item]["ticks"]), 1)
+	return maxi(int(Defs.unit_def(item).get("train_ticks", 1)), 1)
 
 
 func _queue_column(e: Entity) -> Control:
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 5)
-	col.add_child(UiStyle.label("Production queue", 14, UiStyle.TEXT_DIM))
+	var title := "Production queue" if not Defs.building_def(e.type).get("trains", []).is_empty() else "Research queue"
+	col.add_child(UiStyle.label(title, 14, UiStyle.TEXT_DIM))
 	var q := HBoxContainer.new()
 	q.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	q.add_theme_constant_override("separation", 5)
 	col.add_child(q)
 	for i in Defs.QUEUE_MAX:
-		if i < e.queue.size():
+		if i < e.queue.size() and Defs.RESEARCH.has(e.queue[i]):
+			q.add_child(_research_icon(e.queue[i], QUEUE_SLOT if i > 0 else QUEUE_SLOT * 1.25, 15 if i > 0 else 18))
+		elif i < e.queue.size():
 			var probe := Entity.new()
 			probe.kind = "unit"
 			probe.type = e.queue[i]
@@ -122,7 +137,8 @@ func _queue_column(e: Entity) -> Control:
 			empty.add_theme_stylebox_override("panel", UiStyle.panel(UiStyle.SLOT_EMPTY, 4, 0))
 			q.add_child(empty)
 	if not e.queue.is_empty():
-		var pb := _bar(UiStyle.ACCENT, Vector2(QUEUE_SLOT.x * 1.25, 8), false)
+		var head_col := UiStyle.RESEARCH if Defs.RESEARCH.has(e.queue[0]) else UiStyle.ACCENT
+		var pb := _bar(head_col, Vector2(QUEUE_SLOT.x * 1.25, 8), false)
 		_queue_bar = pb[0]
 		_queue_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		col.add_child(_queue_bar)
@@ -176,8 +192,7 @@ func _refresh_single(world: World, player: int, e: Entity) -> void:
 		_progress.value = 100.0 * e.progress / maxf(bt, 1)
 		_progress_text.text = "%d%%" % int(_progress.value)
 	if _queue_bar != null and not e.queue.is_empty():
-		var tt: int = Defs.unit_def(e.queue[0]).get("train_ticks", 1)
-		_queue_bar.value = 100.0 * e.train_timer / maxf(tt, 1)
+		_queue_bar.value = 100.0 * e.train_timer / float(_head_ticks(e.queue[0]))
 
 
 static func _status_text(world: World, player: int, e: Entity) -> String:
@@ -202,6 +217,8 @@ static func _status_text(world: World, player: int, e: Entity) -> String:
 		return who + s
 	if not e.complete:
 		return who + "Under construction"
+	if not e.queue.is_empty() and Defs.RESEARCH.has(e.queue[0]):
+		return who + "Researching %s · %d%%" % [UiStyle.display_name(e.queue[0]), 100 * e.train_timer / _head_ticks(e.queue[0])]
 	if not e.queue.is_empty():
 		if e.train_timer == 0 and Economy.pop_used(world, e.owner) >= Economy.pop_cap(world, e.owner):
 			return who + "Waiting for population (%d/%d)" % [Economy.pop_used(world, e.owner), Economy.pop_cap(world, e.owner)]
@@ -211,6 +228,8 @@ static func _status_text(world: World, player: int, e: Entity) -> String:
 		return who + "%d food left" % e.amount
 	if not Defs.building_def(e.type).get("trains", []).is_empty():
 		return who + "Idle · right-click ground to set rally point"
+	if not Defs.building_def(e.type).get("researches", []).is_empty():
+		return who + "Idle · choose a research"
 	return who + "Ready"
 
 
@@ -244,6 +263,28 @@ static func _fill(pb: ProgressBar) -> StyleBoxFlat:
 	return pb.get_theme_stylebox("fill") as StyleBoxFlat
 
 
+## Teal tile with the research's initials (distinct from team-coloured unit icons).
+static func _research_icon(id: String, size: Vector2, font_size: int) -> Control:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.custom_minimum_size = size
+	p.size_flags_vertical = Control.SIZE_SHRINK_END
+	var sb := UiStyle.panel(UiStyle.RESEARCH.darkened(0.55), 10, 0)
+	sb.border_color = UiStyle.RESEARCH
+	sb.set_border_width_all(2)
+	p.add_theme_stylebox_override("panel", sb)
+	var l := UiStyle.label(_initials(UiStyle.display_name(id)), font_size, UiStyle.RESEARCH.lightened(0.55))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return p
+
+
+static func _initials(name: String) -> String:
+	var words: PackedStringArray = name.split(" ")
+	return words[0].substr(0, 2) if words.size() == 1 else words[0].substr(0, 1) + words[1].substr(0, 1)
+
+
 ## Team-coloured tile with the type's initials.
 static func _portrait(e: Entity, size: Vector2, font_size: int) -> Control:
 	var p := PanelContainer.new()
@@ -255,9 +296,7 @@ static func _portrait(e: Entity, size: Vector2, font_size: int) -> Control:
 	sb.border_color = col.lightened(0.25)
 	sb.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", sb)
-	var words: PackedStringArray = UiStyle.display_name(e.type).split(" ")
-	var initials := words[0].substr(0, 2) if words.size() == 1 else words[0].substr(0, 1) + words[1].substr(0, 1)
-	var l := UiStyle.label(initials, font_size, Color.WHITE)
+	var l := UiStyle.label(_initials(UiStyle.display_name(e.type)), font_size, Color.WHITE)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)

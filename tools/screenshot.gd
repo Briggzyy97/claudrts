@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders scenes/game.tscn and saves the viewport as a PNG.
 ## Usage: godot --path . -s tools/screenshot.gd -- --out=<path.png> [--seed=N] [--demo-gather] [--demo-select]
-##        [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--cam-height=H]
+##        [--demo-fog] [--demo-ui] [--demo-ui-hub] [--demo-end] [--demo-build] [--demo-battle] [--demo-research] [--cam-height=H]
 
 const WAIT_FRAMES := 30
 

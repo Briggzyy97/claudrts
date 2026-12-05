@@ -12,6 +12,8 @@ const SLOT_HOVER := Color(0.24, 0.26, 0.3, 1.0)
 const SLOT_EMPTY := Color(0.12, 0.125, 0.14, 0.6)
 const BAD := Color("#ff6b5a")
 const GOOD := Color("#7ee07a")
+## Research buttons and queue icons.
+const RESEARCH := Color("#3fc1b0")
 const RESOURCE_COLORS := {
 	"food": Color("#9ccc50"),
 	"scrap": Color("#b9c0c8"),
@@ -34,8 +36,10 @@ static func panel(bg: Color = PANEL_BG, radius: int = 6, margin: int = 10) -> St
 	return sb
 
 
-## "fuel_depot" -> "Fuel Depot".
+## "fuel_depot" -> "Fuel Depot"; research ids -> their Defs name.
 static func display_name(type: String) -> String:
+	if Defs.RESEARCH.has(type):
+		return Defs.RESEARCH[type]["name"]
 	return type.replace("_", " ").capitalize()
 
 
