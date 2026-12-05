@@ -10,7 +10,7 @@ static func update(world: World) -> void:
 		if not world.map.is_passable(Fx.to_tile(u.pos)):
 			_nudge_out(world, u)
 		if not u.path.is_empty():
-			var budget: int = Defs.UNITS[u.type]["speed"]
+			var budget: int = Stats.unit(world, u.owner, u.type, "speed", 1)
 			while budget > 0 and not u.path.is_empty():
 				if not _can_enter(world.map, Fx.to_tile(u.pos), u.path[0]):
 					# A building appeared on the route after it was planned: never step

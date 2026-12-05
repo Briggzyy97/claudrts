@@ -34,6 +34,32 @@ const BUILDINGS := {
 			"attack": 5, "range": 7000, "cooldown": 40, "sight": 10},
 	"wall": {"hp": 900, "size": 1, "armor": 2, "cost": {"scrap": 5}, "build_ticks": 40, "sight": 1},
 }
+const UNIT_TAGS := {"scavenger": ["worker"], "militia": ["military", "infantry"], "crossbow": ["military", "ranged"]}
+const BUILDING_TAGS := {"wall": ["defense"], "watchtower": ["defense"]}
+# effect: {"scope": "unit"|"building", "match": <type or tag>, "stat": <key>, "add": int (default 0), "pct": int (default 0)}
+const RESEARCH := {
+	"salvage_tools": {"name": "Salvage Tools", "cost": {"food": 100, "scrap": 50}, "ticks": 600, "requires": [],
+			"effects": [{"scope": "unit", "match": "worker", "stat": "gather_ticks", "pct": -25}]},
+	"pack_frames": {"name": "Pack Frames", "cost": {"food": 75, "scrap": 75}, "ticks": 500, "requires": [],
+			"effects": [{"scope": "unit", "match": "worker", "stat": "carry", "add": 5}]},
+	"irrigation_ditches": {"name": "Irrigation Ditches", "cost": {"scrap": 100, "fuel": 25}, "ticks": 600, "requires": [],
+			"effects": [{"scope": "building", "match": "farm", "stat": "food", "add": 100}]},
+	"honed_edges": {"name": "Honed Edges", "cost": {"scrap": 100, "fuel": 50}, "ticks": 700, "requires": [],
+			"effects": [{"scope": "unit", "match": "infantry", "stat": "attack", "add": 1}]},
+	"scrap_plating": {"name": "Scrap Plating", "cost": {"scrap": 150, "fuel": 50}, "ticks": 800, "requires": [],
+			"effects": [{"scope": "unit", "match": "military", "stat": "armor", "add": 1}]},
+	"heavy_plating": {"name": "Heavy Plating", "cost": {"scrap": 250, "fuel": 100, "tech": 25}, "ticks": 1000,
+			"requires": ["scrap_plating"],
+			"effects": [{"scope": "unit", "match": "military", "stat": "armor", "add": 1}]},
+	"tension_strings": {"name": "Tension Strings", "cost": {"scrap": 100, "fuel": 75}, "ticks": 700, "requires": [],
+			"effects": [{"scope": "unit", "match": "ranged", "stat": "range", "add": 1000},
+						{"scope": "unit", "match": "ranged", "stat": "attack", "add": 1}]},
+	"fortified_walls": {"name": "Fortified Walls", "cost": {"scrap": 150}, "ticks": 600, "requires": [],
+			"effects": [{"scope": "building", "match": "defense", "stat": "armor", "add": 2}]},
+	"signal_lenses": {"name": "Signal Lenses", "cost": {"scrap": 75, "fuel": 50}, "ticks": 500, "requires": [],
+			"effects": [{"scope": "building", "match": "watchtower", "stat": "range", "add": 2000},
+						{"scope": "building", "match": "watchtower", "stat": "sight", "add": 2}]},
+}
 
 
 static func unit_def(type: String) -> Dictionary:

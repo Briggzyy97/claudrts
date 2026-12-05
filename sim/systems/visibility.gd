@@ -16,10 +16,10 @@ static func update(world: World) -> void:
 		var r := 0
 		var c: Vector2i
 		if e.kind == "unit":
-			r = int(Defs.unit_def(e.type).get("sight", 0))
+			r = Stats.unit(world, e.owner, e.type, "sight")
 			c = e.tile
 		elif e.kind == "building":
-			r = int(Defs.building_def(e.type).get("sight", 0)) if e.complete else FOUNDATION_SIGHT
+			r = Stats.building(world, e.owner, e.type, "sight") if e.complete else FOUNDATION_SIGHT
 			c = Fx.to_tile(e.pos)
 		else:
 			continue

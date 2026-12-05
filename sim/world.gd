@@ -16,6 +16,13 @@ var explored: Array = []
 var vis_version: int = 0
 var winner: int = -1  # -1 = none yet (or a draw)
 var defeated: Array[bool] = []
+# Per player: ids -> true of completed research. Only ever grows.
+var researched: Array = []
+# Per-player cache of effect dicts in sorted-research-id order; rebuilt when the
+# player's researched count changes (research is never removed).
+var _fx_cache: Array = []
+var _fx_count: Array = []
+var _fx_cache_none: Array = []
 var _disc_cache: Dictionary = {}  # radius -> Array[Vector2i] offsets
 # Ascending entity ids. Replaced (never mutated in place) on add/remove, so a snapshot
 # returned by sorted_ids() stays valid while entities spawn or die during iteration.
@@ -27,10 +34,35 @@ func _init(p_map: GameMap, players: int) -> void:
 	for i in players:
 		stock.append(Defs.START_STOCK.duplicate())
 		defeated.append(false)
+		researched.append({})
+		_fx_cache.append([])
+		_fx_count.append(0)
 		var ex := PackedByteArray()
 		ex.resize(map.size * map.size)
 		explored.append(ex)
 		visible.append(ex.duplicate())
+
+
+func has_research(player: int, id: String) -> bool:
+	if player < 0 or player >= researched.size():
+		return false
+	return researched[player].has(id)
+
+
+## Effects of the player's completed research, ordered by research id. Shared: do not mutate.
+func research_effects(player: int) -> Array:
+	if player < 0 or player >= researched.size():
+		return _fx_cache_none
+	var done: Dictionary = researched[player]
+	if done.size() != _fx_count[player]:
+		var ids: Array = done.keys()
+		ids.sort()
+		var out: Array = []
+		for rid in ids:
+			out.append_array(Defs.RESEARCH.get(rid, {}).get("effects", []))
+		_fx_cache[player] = out
+		_fx_count[player] = done.size()
+	return _fx_cache[player]
 
 
 func is_explored(player: int, t: Vector2i) -> bool:
@@ -126,7 +158,7 @@ func spawn_building(owner: int, type: String, top_left: Vector2i, complete: bool
 	e.complete = complete
 	if complete:
 		e.hp = e.max_hp
-		e.amount = int(Defs.stat(def, "food", 0))
+		e.amount = Stats.building(self, owner, type, "food")
 	else:
 		e.hp = 1
 	_set_footprint_blocked(e, true)
@@ -448,6 +480,10 @@ func state_hash() -> int:
 				e.chase_tile.x, e.chase_tile.y, e.ignore_id, e.ignore_until, 1 if e.auto_target else 0,
 			]
 		)
+	for p in researched.size():
+		var ids: Array = researched[p].keys()
+		ids.sort()
+		parts.append("r%d:%s" % [p, ",".join(ids)])
 	for s in stock:
 		var sp: PackedStringArray = PackedStringArray()
 		for r in Defs.RESOURCES:

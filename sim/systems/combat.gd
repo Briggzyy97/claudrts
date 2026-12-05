@@ -38,7 +38,7 @@ static func update(world: World) -> void:
 				_update_idle_military(world, e)
 		elif e.kind == "building":
 			e.cooldown = maxi(0, e.cooldown - 1)
-			if e.complete and Defs.stat(Defs.building_def(e.type), "attack", 0) > 0:
+			if e.complete and Stats.building(world, e.owner, e.type, "attack") > 0:
 				_update_tower(world, e)
 
 
@@ -51,14 +51,13 @@ static func _update_attacker(world: World, u: Entity) -> void:
 	if not valid_target(u, t):
 		_target_lost(world, u)
 		return
-	var def: Dictionary = Defs.unit_def(u.type)
-	if dist_to(u, t) <= int(def["range"]):
+	if dist_to(u, t) <= Stats.unit(world, u.owner, u.type, "range"):
 		u.path = []
 		u.path_pending = false
 		if u.cooldown == 0:
-			_hit(world, u, t, def)
+			_hit(world, u, t)
 		return
-	var def_sight := int(def.get("sight", 0)) * Fx.SCALE * 3 / 2
+	var def_sight := Stats.unit(world, u.owner, u.type, "sight") * Fx.SCALE * 3 / 2
 	if _is_military(u) and u.auto_target and dist_to(u, t) > def_sight:
 		_give_up(world, u, t, false)
 		return
@@ -90,10 +89,11 @@ static func _give_up(world: World, u: Entity, t: Entity, unreachable: bool) -> v
 	Gathering.go_idle(u)
 
 
-static func _hit(world: World, u: Entity, t: Entity, def: Dictionary) -> void:
-	var armor: int = int(Defs.stat(Defs.unit_def(t.type) if t.kind == "unit" else Defs.building_def(t.type), "armor", 0))
-	world.damage(t, maxi(1, int(def["attack"]) - armor), u.id)
-	u.cooldown = int(def["cooldown"])
+static func _hit(world: World, u: Entity, t: Entity) -> void:
+	var armor: int = Stats.entity(world, t, "armor")
+	var cooldown: int = Stats.entity(world, u, "cooldown", 1)
+	world.damage(t, maxi(1, Stats.entity(world, u, "attack") - armor), u.id)
+	u.cooldown = cooldown
 
 
 static func _chase(world: World, u: Entity, t: Entity) -> void:
@@ -134,7 +134,7 @@ static func _start_attack(u: Entity, tid: int) -> void:
 
 ## Nearest enemy unit within sight, else nearest enemy non-wall building within sight.
 static func _try_acquire(world: World, u: Entity) -> void:
-	var sight: int = int(Defs.unit_def(u.type).get("sight", 0)) * Fx.SCALE
+	var sight: int = Stats.unit(world, u.owner, u.type, "sight") * Fx.SCALE
 	var best: Entity = null
 	var best_d := 0
 	var best_b: Entity = null
@@ -163,8 +163,7 @@ static func _try_acquire(world: World, u: Entity) -> void:
 
 
 static func _update_tower(world: World, b: Entity) -> void:
-	var def: Dictionary = Defs.building_def(b.type)
-	var rng: int = int(def["range"])
+	var rng: int = Stats.building(world, b.owner, b.type, "range")
 	var t := world.get_entity(b.target_id)
 	if t == null or t.kind != "unit" or not valid_target(b, t) or dist_to(b, t) > rng:
 		b.target_id = -1
@@ -182,4 +181,4 @@ static func _update_tower(world: World, b: Entity) -> void:
 			if t != null:
 				b.target_id = t.id
 	if t != null and b.cooldown == 0:
-		_hit(world, b, t, def)
+		_hit(world, b, t)

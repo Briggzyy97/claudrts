@@ -34,7 +34,7 @@ static func _add_progress(world: World, b: Entity) -> void:
 	if b.progress >= total:
 		b.complete = true
 		b.hp = mini(b.hp, b.max_hp)
-		b.amount = int(Defs.stat(def, "food", 0))
+		b.amount = Stats.building(world, b.owner, b.type, "food")
 
 
 ## The foundation is done: a farm's builders harvest it, everyone else goes idle.

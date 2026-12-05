@@ -40,9 +40,8 @@ static func _harvesting(world: World, u: Entity) -> void:
 	if not adjacent(u, t):
 		start_to_resource(world, u, t)  # pushed out of reach: walk back
 		return
-	var def: Dictionary = Defs.unit_def(u.type)
 	u.timer += 1
-	if u.timer < int(def["gather_ticks"]):
+	if u.timer < Stats.unit(world, u.owner, u.type, "gather_ticks", 1):
 		return
 	u.timer = 0
 	t.amount -= 1
@@ -51,7 +50,7 @@ static func _harvesting(world: World, u: Entity) -> void:
 	var depleted := t.amount <= 0
 	if depleted:
 		world.remove_entity(t.id)
-	if u.carry >= int(def["carry"]):
+	if u.carry >= Stats.unit(world, u.owner, u.type, "carry", 10):
 		_go_dropoff(world, u)
 	elif depleted:
 		_retarget(world, u)
@@ -200,7 +199,7 @@ static func _retarget(world: World, u: Entity, exclude: int = -1) -> void:
 		if best == null or d < best_d:
 			best = r
 			best_d = d
-	var cap: int = int(Defs.unit_def(u.type).get("carry", 10))
+	var cap: int = Stats.unit(world, u.owner, u.type, "carry", 10)
 	if best != null:
 		u.target_id = best.id
 		if u.carry >= cap:
