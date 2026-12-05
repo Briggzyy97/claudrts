@@ -38,3 +38,5 @@ var chase_tile: Vector2i = Vector2i(-1, -1)  # tile of the unit when it last pla
 var ignore_id: int = -1  # target auto-acquire skips (found unreachable)
 var ignore_until: int = 0
 var auto_target: bool = false  # current attack target was auto-acquired (leash applies)
+var home_id: int = -1  # guards: id of the enclave they defend (-1 = not a guard)
+var home_tile: Vector2i = Vector2i(-1, -1)  # guards: tile they return to

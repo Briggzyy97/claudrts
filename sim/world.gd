@@ -161,6 +161,12 @@ func spawn_unit(owner: int, type: String, tile: Vector2i) -> Entity:
 	return _add(e)
 
 
+## Makes a neutral unit a guard of `home`: it returns to its current tile after fights.
+func make_guard(unit: Entity, home: Entity) -> void:
+	unit.home_id = home.id
+	unit.home_tile = unit.tile
+
+
 func spawn_building(owner: int, type: String, top_left: Vector2i, complete: bool = true) -> Entity:
 	var def: Dictionary = Defs.building_def(type)
 	var size: int = def["size"]
@@ -473,7 +479,7 @@ func _cmd_attack(player: int, cmd: Dictionary, units: Array) -> void:
 	if typeof(tid) != TYPE_INT:
 		return
 	var target := get_entity(tid)
-	if target == null or target.owner < 0 or target.owner == player:
+	if not Combat.hostile(player, target):
 		return
 	for id in units:
 		var u: Entity = entities[id]
@@ -519,13 +525,14 @@ func state_hash() -> int:
 	for id in sorted_ids():
 		var e: Entity = entities[id]
 		parts.append(
-			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d,%d,%d,%d:%d,%d,%d,%d" % [
+			"%d,%d,%s,%s,%d:%d,%d,%d,%s,%s,%s,%d,%d,%d,%d,%s,%d:%d,%d,%d,%d,%s,%d,%d:%d,%d,%d,%d,%d:%d,%d,%d,%d,%d,%d:%d" % [
 				e.id, e.owner, e.kind, e.type, e.pos.x, e.pos.y, e.hp, e.amount,
 				e.order, e.gather_state, e.carry_res, e.carry, e.target_id, e.path.size(),
 				e.timer, e.gather_res, e.tile.x, e.tile.y, 1 if e.path_pending else 0,
 				1 if e.complete else 0, e.progress, ",".join(e.queue), e.train_timer,
 				e.rally.x, e.rally.y, e.cooldown, e.last_attacker, e.repath_at,
 				e.chase_tile.x, e.chase_tile.y, e.ignore_id, e.ignore_until, 1 if e.auto_target else 0,
+				e.home_id, e.home_tile.x, e.home_tile.y,
 			]
 		)
 	for p in researched.size():

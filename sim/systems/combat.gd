@@ -33,9 +33,15 @@ static func update(world: World) -> void:
 		if e.kind == "unit":
 			e.cooldown = maxi(0, e.cooldown - 1)
 			if e.order == "attack":
-				_update_attacker(world, e)
+				if _is_guard(e) and not _guard_may_chase(world, e):
+					_guard_return(world, e)
+				else:
+					_update_attacker(world, e)
 			elif e.order == "idle" and _is_military(e):
-				_update_idle_military(world, e)
+				if _is_guard(e):
+					_update_idle_guard(world, e)
+				else:
+					_update_idle_military(world, e)
 		elif e.kind == "building":
 			e.cooldown = maxi(0, e.cooldown - 1)
 			if e.complete and Stats.building(world, e.owner, e.type, "attack") > 0:
@@ -43,7 +49,87 @@ static func update(world: World) -> void:
 
 
 static func valid_target(u: Entity, t: Entity) -> bool:
-	return t != null and t.owner >= 0 and t.owner != u.owner
+	return hostile(u.owner, t)
+
+
+## Whether an attacker owned by `owner` (-1 = neutral) may attack t: units and buildings of
+## another owner, never resources or invulnerable buildings; neutrals never fight neutrals.
+static func hostile(owner: int, t: Entity) -> bool:
+	if t == null or t.owner == owner or (owner < 0 and t.owner < 0):
+		return false
+	if t.kind == "building":
+		return not bool(Defs.building_def(t.type).get("invulnerable", false))
+	return t.kind == "unit"
+
+
+static func _is_guard(u: Entity) -> bool:
+	return u.owner < 0 and u.home_id >= 0
+
+
+## Guard keeps its target only while it is a valid unit target within the leash of home.
+static func _guard_may_chase(world: World, g: Entity) -> bool:
+	var home := world.get_entity(g.home_id)
+	var t := world.get_entity(g.target_id)
+	if not valid_target(g, t) or (t.kind != "unit"):
+		return false
+	if home == null:
+		return true  # orphaned guard: plain fight
+	return Fx.dist(t.pos, home.pos) <= Defs.GUARD_LEASH * Fx.SCALE
+
+
+## Drops the current target and walks back to the home tile (idle once there).
+static func _guard_return(world: World, g: Entity) -> void:
+	Gathering.go_idle(g)
+	g.auto_target = false
+	_guard_walk_home(world, g)
+
+
+static func _guard_walk_home(world: World, g: Entity) -> void:
+	if g.home_tile.x < 0 or g.tile == g.home_tile:
+		return
+	g.order = "move"
+	Movement.plan_path(world, g, g.home_tile)
+
+
+static func _update_idle_guard(world: World, g: Entity) -> void:
+	var home := world.get_entity(g.home_id)
+	var a := world.get_entity(g.last_attacker)
+	g.last_attacker = -1
+	if home == null:
+		return
+	var radius := Defs.GUARD_RADIUS * Fx.SCALE
+	if a != null and a.kind == "unit" and a.owner >= 0 and valid_target(g, a) \
+			and Fx.dist(a.pos, home.pos) <= radius and not (a.id == g.ignore_id and world.tick < g.ignore_until):
+		_start_attack(g, a.id)
+		return
+	if (g.id + world.tick) % ACQUIRE_STAGGER != 0:
+		return
+	if not _try_acquire_guard(world, g, home):
+		_guard_walk_home(world, g)
+
+
+## Nearest player unit within GUARD_RADIUS of the home centre (ties: lower id).
+static func _try_acquire_guard(world: World, g: Entity, home: Entity) -> bool:
+	var radius := Defs.GUARD_RADIUS * Fx.SCALE
+	var best: Entity = null
+	var best_d := 0
+	for id in world.grid.query(home.pos, radius):
+		var c := world.get_entity(id)
+		if c == null or c.kind != "unit" or c.owner < 0:
+			continue
+		if c.id == g.ignore_id and world.tick < g.ignore_until:
+			continue
+		var d := Fx.dist(c.pos, home.pos)
+		if d > radius:
+			continue
+		var gd := Fx.dist(g.pos, c.pos)
+		if best == null or gd < best_d:  # query is ascending by id, so ties keep the lower id
+			best = c
+			best_d = gd
+	if best == null:
+		return false
+	_start_attack(g, best.id)
+	return true
 
 
 static func _update_attacker(world: World, u: Entity) -> void:
@@ -108,7 +194,9 @@ static func _chase(world: World, u: Entity, t: Entity) -> void:
 ## Target is gone or no longer an enemy. Military units re-acquire immediately.
 static func _target_lost(world: World, u: Entity) -> void:
 	Gathering.go_idle(u)
-	if _is_military(u):
+	if _is_guard(u):
+		_guard_walk_home(world, u)
+	elif _is_military(u):
 		_try_acquire(world, u)
 
 

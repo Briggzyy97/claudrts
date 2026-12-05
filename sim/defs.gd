@@ -21,7 +21,13 @@ const UNITS := {
 				"cost": {"food": 60, "scrap": 20}, "train_ticks": 420, "pop": 1, "builder": false, "military": true},
 	"crossbow": {"hp": 30, "speed": 54, "attack": 5, "range": 5000, "cooldown": 40, "armor": 0, "sight": 7,
 				"cost": {"scrap": 25, "fuel": 40}, "train_ticks": 500, "pop": 1, "builder": false, "military": true},
+	"warden": {"hp": 60, "speed": 54, "attack": 7, "range": 1500, "cooldown": 40, "armor": 1, "sight": 7,
+				"cost": {}, "train_ticks": 1, "pop": 0, "builder": false, "military": true},
+	"sentinel": {"hp": 40, "speed": 54, "attack": 6, "range": 5000, "cooldown": 40, "armor": 0, "sight": 8,
+				"cost": {}, "train_ticks": 1, "pop": 0, "builder": false, "military": true},
 }
+const GUARD_RADIUS := 7  # guards engage player units within 7 tiles of the enclave centre
+const GUARD_LEASH := 9  # guards never chase beyond 9 tiles from the centre; then walk home
 const BUILDINGS := {
 	"hub": {"hp": 2000, "size": 3, "armor": 1, "cost": {"scrap": 300, "fuel": 100}, "build_ticks": 1200, "pop": 5,
 			"dropoff": ["food", "scrap", "fuel", "tech"], "trains": ["scavenger"], "sight": 8,
@@ -38,7 +44,8 @@ const BUILDINGS := {
 			"researches": ["honed_edges", "scrap_plating", "heavy_plating", "tension_strings", "fortified_walls",
 					"signal_lenses"]},
 }
-const UNIT_TAGS := {"scavenger": ["worker"], "militia": ["military", "infantry"], "crossbow": ["military", "ranged"]}
+const UNIT_TAGS := {"scavenger": ["worker"], "militia": ["military", "infantry"], "crossbow": ["military", "ranged"],
+		"warden": ["guard", "military", "infantry"], "sentinel": ["guard", "military", "ranged"]}
 const BUILDING_TAGS := {"wall": ["defense"], "watchtower": ["defense"]}
 # effect: {"scope": "unit"|"building", "match": <type or tag>, "stat": <key>, "add": int (default 0), "pct": int (default 0)}
 const RESEARCH := {
