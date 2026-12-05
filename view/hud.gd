@@ -8,6 +8,10 @@ var player := 0
 var _res_labels: Dictionary = {}  # resource -> Label
 var _pop_label: Label
 var _rail_label: Label
+var _idle_button: Button
+var _idle_count := -1
+
+signal idle_pressed
 
 
 func _ready() -> void:
@@ -35,6 +39,13 @@ func _ready() -> void:
 	_rail_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_rail_label.visible = false
 	row.add_child(_rail_label)
+	_idle_button = Button.new()
+	_idle_button.focus_mode = Control.FOCUS_NONE  # Space/Enter never re-trigger it
+	_idle_button.add_theme_font_size_override("font_size", 18)
+	_idle_button.tooltip_text = "Select next idle worker (. ; Ctrl+. selects all)"
+	_idle_button.pressed.connect(func() -> void: idle_pressed.emit())
+	row.add_child(_idle_button)
+	_set_idle_count(0)
 
 
 func _stat(color: Color, tip: String) -> Control:
@@ -62,12 +73,22 @@ func _process(_delta: float) -> void:
 	var cap := Economy.pop_cap(world, player)
 	_pop_label.text = format_pop(used, cap)
 	_pop_label.add_theme_color_override("font_color", UiStyle.BAD if used >= cap else UiStyle.TEXT)
+	var idle := IdleLogic.idle_workers(world, player).size()
+	if idle != _idle_count:
+		_set_idle_count(idle)
 	var rail := rail_text(world, player)
 	_rail_label.visible = rail != ""
 	if rail != "" and _rail_label.text != rail:
 		_rail_label.text = rail
 		_rail_label.add_theme_color_override("font_color",
 				UiStyle.RESEARCH.lightened(0.35) if rail == "Rail ready" else UiStyle.TEXT_DIM)
+
+
+func _set_idle_count(n: int) -> void:
+	_idle_count = n
+	_idle_button.text = "Idle: %d" % n
+	_idle_button.disabled = n == 0
+	_idle_button.modulate.a = 1.0 if n > 0 else 0.5
 
 
 static func format_stock(s: Dictionary) -> String:

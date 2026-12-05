@@ -123,6 +123,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_group_ms = now
 		get_viewport().set_input_as_handled()
 		return
+	if code == KEY_PERIOD and not k.alt_pressed and not k.shift_pressed:
+		select_idle(k.ctrl_pressed or k.meta_pressed)
+		get_viewport().set_input_as_handled()
+		return
 	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
 		return
 	if code == KEY_T and not k.shift_pressed:
@@ -137,6 +141,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not b.is_empty():
 		activate(b)
 		get_viewport().set_input_as_handled()
+
+
+## Period / HUD Idle button: select the next idle worker after the selected single
+## worker (cycling by id) and centre the camera on it; `all` selects every idle worker.
+func select_idle(all: bool = false) -> void:
+	var ids := IdleLogic.idle_workers(game.world, game.local_player)
+	if ids.is_empty():
+		return
+	if all:
+		_set_selection(ids)
+		return
+	var cur := -1
+	if selected.size() == 1:
+		cur = selected[0]
+	var id := IdleLogic.next_after(ids, cur)
+	_set_selection([id])
+	game.camera.look_at_ground(EntityView.to_world(Vector2(game.world.get_entity(id).pos)))
 
 
 func current_buttons() -> Array:

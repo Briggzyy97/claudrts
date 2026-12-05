@@ -78,6 +78,7 @@ func _ready() -> void:
 	capture_bars.name = "CaptureBars"
 	add_child(capture_bars)
 	selection.game = self
+	hud.idle_pressed.connect(func() -> void: selection.select_idle())
 	selection.placement = placement
 	_build_ui()
 	if demo_gather:
