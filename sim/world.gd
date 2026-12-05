@@ -361,6 +361,9 @@ func _cmd_train(player: int, cmd: Dictionary) -> void:
 		return
 	if not Defs.building_def(b.type).get("trains", []).has(type) or b.queue.size() >= Defs.QUEUE_MAX:
 		return
+	var req: String = Defs.building_def(b.type).get("trains_require", "")
+	if req != "" and not has_research(player, req):
+		return  # trait inactive: reject without charging
 	if Economy.pay(self, player, Defs.unit_def(type)["cost"]):
 		b.queue.append(type)
 

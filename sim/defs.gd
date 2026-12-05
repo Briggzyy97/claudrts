@@ -26,6 +26,10 @@ const UNITS := {
 				"cost": {}, "train_ticks": 1, "pop": 0, "builder": false, "military": true},
 	"sentinel": {"hp": 40, "speed": 54, "attack": 6, "range": 5000, "cooldown": 40, "armor": 0, "sight": 8,
 				"cost": {}, "train_ticks": 1, "pop": 0, "builder": false, "military": true},
+	"bone_rider": {"hp": 90, "speed": 90, "attack": 7, "range": 1500, "cooldown": 36, "armor": 1, "sight": 7,
+				"cost": {"food": 80, "fuel": 40}, "train_ticks": 560, "pop": 1, "builder": false, "military": true},
+	"war_rig": {"hp": 260, "speed": 36, "attack": 6, "siege": 24, "range": 1500, "cooldown": 60, "armor": 4, "sight": 6,
+				"cost": {"scrap": 150, "fuel": 100, "tech": 25}, "train_ticks": 900, "pop": 1, "builder": false, "military": true},
 }
 const GUARD_RADIUS := 7  # guards engage player units within 7 tiles of the enclave centre
 const GUARD_LEASH := 9  # guards never chase beyond 9 tiles from the centre; then walk home
@@ -63,7 +67,8 @@ const BUILDINGS := {
 			"researches": ["trait_foundry_children"], "trains": ["war_rig"], "trains_require": "trait_foundry_children"},
 }
 const UNIT_TAGS := {"scavenger": ["worker"], "militia": ["military", "infantry"], "crossbow": ["military", "ranged"],
-		"warden": ["guard", "military", "infantry"], "sentinel": ["guard", "military", "ranged"]}
+		"warden": ["guard", "military", "infantry"], "sentinel": ["guard", "military", "ranged"],
+		"bone_rider": ["military", "cavalry"], "war_rig": ["military", "siege"]}
 const BUILDING_TAGS := {"wall": ["defense"], "watchtower": ["defense"], "rail_clan": ["enclave"],
 		"signal_keepers": ["enclave"], "dam_wardens": ["enclave"], "bone_riders": ["enclave"],
 		"foundry_children": ["enclave"]}

@@ -178,7 +178,10 @@ static func _give_up(world: World, u: Entity, t: Entity, unreachable: bool) -> v
 static func _hit(world: World, u: Entity, t: Entity) -> void:
 	var armor: int = Stats.entity(world, t, "armor")
 	var cooldown: int = Stats.entity(world, u, "cooldown", 1)
-	world.damage(t, maxi(1, Stats.entity(world, u, "attack") - armor), u.id)
+	var attack: int = Stats.entity(world, u, "attack")
+	if t.kind == "building" and u.kind == "unit":
+		attack += Stats.unit(world, u.owner, u.type, "siege")
+	world.damage(t, maxi(1, attack - armor), u.id)
 	u.cooldown = cooldown
 
 

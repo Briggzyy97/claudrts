@@ -8,6 +8,9 @@ static func update(world: World) -> void:
 		var b: Entity = world.get_entity(id)
 		if b == null or b.kind != "building" or not b.complete or b.queue.is_empty():
 			continue
+		_drop_suspended(world, b)
+		if b.queue.is_empty():
+			continue
 		if Defs.RESEARCH.has(b.queue[0]):
 			_research(world, b)
 			continue
@@ -26,6 +29,23 @@ static func update(world: World) -> void:
 			b.train_timer += 1
 		if b.train_timer >= total:
 			_spawn(world, b)
+
+
+## Queued units whose trait the owner no longer has active are removed and refunded.
+static func _drop_suspended(world: World, b: Entity) -> void:
+	var req: String = Defs.building_def(b.type).get("trains_require", "")
+	if req == "" or world.has_research(b.owner, req):
+		return
+	var kept: Array[String] = []
+	for i in b.queue.size():
+		var item: String = b.queue[i]
+		if Defs.unit_def(item).is_empty():
+			kept.append(item)
+			continue
+		Economy.refund(world, b.owner, Defs.unit_def(item)["cost"])
+		if i == 0:
+			b.train_timer = 0
+	b.queue = kept
 
 
 ## A research head needs no population; on completion it is recorded for the owner.
