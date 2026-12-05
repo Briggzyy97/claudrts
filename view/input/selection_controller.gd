@@ -65,12 +65,11 @@ func _gui_input(event: InputEvent) -> void:
 					queue_redraw()
 			MOUSE_BUTTON_RIGHT:
 				if mb.pressed:
-					if attack_move_mode:
-						attack_move_mode = false
-					elif placement != null and placement.active():
-						placement.cancel()
-					else:
-						_right_click(mb.position)
+					var hit: Variant = ground_at(mb.position)
+					var g: Variant = null
+					if hit != null:
+						g = Vector2(hit.x, hit.z)
+					right_click_ground(g)
 			MOUSE_BUTTON_WHEEL_UP:
 				if mb.pressed:
 					game.camera.zoom(-1.0)
@@ -179,8 +178,7 @@ func _tile_at(screen: Vector2) -> Variant:
 	var g: Variant = ground_at(screen)
 	if g == null:
 		return null
-	var max_t: int = game.world.map.size - 1
-	return Vector2i(clampi(int(floor(g.x)), 0, max_t), clampi(int(floor(g.z)), 0, max_t))
+	return tile_of(Vector2(g.x, g.z))
 
 
 ## Screenshot demo: fixes the ghost on `cursor` regardless of the mouse.
@@ -206,6 +204,11 @@ func _attack_move_click(screen: Vector2, keep: bool) -> void:
 	var t: Variant = _tile_at(screen)
 	if t == null:
 		return
+	attack_move_at(t, keep)
+
+
+## T mode: attack-move the selected units to `t` (world click or minimap click).
+func attack_move_at(t: Vector2i, keep: bool) -> void:
 	for cmd in OrderLogic.attack_move_commands(game.world, game.local_player, selected, t):
 		game.driver.queue(cmd)
 	if not keep:
@@ -251,20 +254,33 @@ func _finish_select(additive: bool) -> void:
 	_set_selection(OrderLogic.merge_selection(world, selected, ids, additive))
 
 
-func _right_click(screen: Vector2) -> void:
+## A right-click on ground point `g` (tiles, float; null if the ray missed), from the
+## world or the minimap: cancels T mode / placement, otherwise orders the selection.
+func right_click_ground(g: Variant) -> void:
+	if attack_move_mode:
+		attack_move_mode = false
+	elif placement != null and placement.active():
+		placement.cancel()
+	elif g != null:
+		_right_click(g)
+
+
+func tile_of(g: Vector2) -> Vector2i:
+	var max_t: int = game.world.map.size - 1
+	return Vector2i(clampi(int(floor(g.x)), 0, max_t), clampi(int(floor(g.y)), 0, max_t))
+
+
+func _right_click(g: Vector2) -> void:
 	if selected.is_empty():
 		return
-	var g: Variant = ground_at(screen)
-	if g == null:
-		return
 	var world: World = game.world
-	var tile: Vector2i = _tile_at(screen)
+	var tile := tile_of(g)
 	var first := world.get_entity(selected[0])
 	if first != null and first.kind == "building":
 		for cmd in OrderLogic.rally_commands(world, game.local_player, selected, tile):
 			game.driver.queue(cmd)
 		return
-	var clicked := OrderLogic.right_click_target(world, Vector2(g.x, g.z), game.local_player)
+	var clicked := OrderLogic.right_click_target(world, g, game.local_player)
 	for cmd in OrderLogic.order_for_right_click(world, game.local_player, selected, clicked, tile):
 		game.driver.queue(cmd)
 

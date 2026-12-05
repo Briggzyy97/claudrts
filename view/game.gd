@@ -18,6 +18,7 @@ var world: World
 @onready var end_overlay: EndOverlay = $Ui/EndOverlay
 
 var command_card: CommandCard.View
+var minimap: Minimap
 var capture_bars: CaptureBars
 var _place_hint: Label
 var _raid_tick := -1  # --raid=SECONDS as a sim tick; -1 = off
@@ -33,6 +34,7 @@ func _ready() -> void:
 	var demo_battle := false
 	var demo_research := false
 	var demo_enclave := false
+	var demo_minimap := false
 	var screenshot_mode := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -53,6 +55,8 @@ func _ready() -> void:
 			demo_research = true
 		elif arg == "--demo-enclave":
 			demo_enclave = true
+		elif arg == "--demo-minimap":
+			demo_minimap = true
 		elif arg.begins_with("--raid="):
 			var secs := arg.substr("--raid=".length())
 			if secs.is_valid_int() and int(secs) > 0:
@@ -92,9 +96,11 @@ func _ready() -> void:
 		_demo_research()
 	if demo_enclave and screenshot_mode:
 		_demo_enclave()
+	if demo_minimap and screenshot_mode:
+		_demo_minimap()
 	_sync_view()
 	if demo_select or demo_fog or demo_ui != "" or (demo_build and screenshot_mode) or (demo_research and screenshot_mode) \
-			or (demo_enclave and screenshot_mode):
+			or (demo_enclave and screenshot_mode) or (demo_minimap and screenshot_mode):
 		entity_view.set_selected(selection.selected)
 
 
@@ -191,9 +197,36 @@ func _build_ui() -> void:
 	_place_hint.offset_bottom = bottom_bar.offset_top - 8
 	_place_hint.visible = false
 	$Ui.add_child(_place_hint)
+	_build_minimap()
 	$Ui.move_child(end_overlay, -1)
 	end_overlay.world = world
 	end_overlay.player = local_player
+
+
+## Minimap in a framed panel, bottom-left just above the bottom bar.
+func _build_minimap() -> void:
+	var frame := PanelContainer.new()
+	frame.name = "MinimapFrame"
+	frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	frame.add_theme_stylebox_override("panel", UiStyle.panel(UiStyle.PANEL_BG, 6, 5))
+	frame.anchor_left = 0.0
+	frame.anchor_right = 0.0
+	frame.anchor_top = 1.0
+	frame.anchor_bottom = 1.0
+	var side := Minimap.PX + 10
+	frame.offset_left = 14
+	frame.offset_right = 14 + side
+	frame.offset_bottom = bottom_bar.offset_top - 10
+	frame.offset_top = frame.offset_bottom - side
+	frame.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	minimap = Minimap.new()
+	minimap.name = "Minimap"
+	minimap.world = world
+	minimap.player = local_player
+	minimap.camera = camera
+	minimap.selection = selection
+	frame.add_child(minimap)
+	$Ui.add_child(frame)
 
 
 ## Screenshot-only UI scenes. --demo-ui: scavengers selected, placing a barracks
@@ -352,6 +385,42 @@ func _demo_enclave() -> void:
 	if not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--cam-height=")):
 		camera.height = 19.0  # closer than the default unless the screenshot tool sets one
 	camera.look_at_ground(Vector3(c.x + 0.5, 0.0, c.y + 1.5))
+
+
+## Screenshot-only: three scavengers scout east, south and south-east (leaving explored
+## ground and passing a neutral enclave), a
+## player-1 barracks stands on that explored ground (now out of sight), a player-1
+## militia is in view of a scout, two own militia are selected and an alert ping
+## flashes on the enemy barracks.
+func _demo_minimap() -> void:
+	driver.advance(driver.tick_length())  # first step reveals the start area
+	var hub := _find_hub(local_player)
+	var scavs := _own_scavengers()
+	if hub == null or scavs.size() < 3:
+		return
+	var c := hub.tile + Vector2i(1, 1)
+	driver.queue(Commands.move(local_player, [scavs[0]], c + Vector2i(50, -4)))
+	driver.queue(Commands.move(local_player, [scavs[1]], c + Vector2i(-4, 50)))
+	driver.queue(Commands.move(local_player, [scavs[2]], c + Vector2i(18, 32)))
+	var mine: Array = []
+	for i in 2:
+		var m := _demo_unit(local_player, "militia", c + Vector2i(-2 + i, 5))
+		if m != null:
+			mine.append(m.id)
+	for i in 1100:  # ~55 s: the scouts walk out
+		driver.advance(driver.tick_length())
+	var eb := _demo_building(1 - local_player, "barracks", _explored_not_visible(local_player, c + Vector2i(26, 2)))
+	var scout: Entity = world.get_entity(scavs[1])
+	if scout != null:
+		_demo_unit(1 - local_player, "militia", Fx.to_tile(scout.pos) + Vector2i(3, 2))
+	driver.advance(driver.tick_length())
+	selection._set_selection(mine)
+	var look := Vector2(c) + Vector2(0.5, 2.0)
+	if scout != null:
+		look = Vector2(scout.pos) / 1000.0 + Vector2(6.0, -4.0)
+	camera.look_at_ground(Vector3(look.x, 0.0, look.y))
+	if eb != null:
+		minimap.ping(Vector2(eb.pos) / 1000.0, 60.0)
 
 
 func _find_hub(player: int) -> Entity:
